@@ -103,6 +103,17 @@ func (a *Adaptor) convertGeminiImageRequest(c *gin.Context, info *relaycommon.Re
 	if err != nil {
 		return nil, badImageRequest(err)
 	}
+	// Clients written for other gateways name the output size and shape in
+	// their own members: image_size / resolution ("2K") and aspect_ratio.
+	hints := imageRequestHints(c, request)
+	if v := strings.ToUpper(firstNonEmpty(hints["image_size"], hints["imageSize"], hints["resolution"])); v == "1K" || v == "2K" || v == "4K" {
+		imageSize = v
+	}
+	if v := firstNonEmpty(hints["aspect_ratio"], hints["aspectRatio"]); v != "" {
+		if a, b, ok := parseAspectRatio(v); ok {
+			aspectRatio = nearestAspectRatio(float64(a) / float64(b))
+		}
+	}
 	imageConfig := map[string]any{}
 	if aspectRatio != "" {
 		imageConfig["aspectRatio"] = aspectRatio
@@ -126,6 +137,40 @@ func (a *Adaptor) convertGeminiImageRequest(c *gin.Context, info *relaycommon.Re
 		"contents":         []any{map[string]any{"role": "user", "parts": parts}},
 		"generationConfig": generationConfig,
 	}, nil
+}
+
+var imageHintKeys = []string{"image_size", "imageSize", "resolution", "aspect_ratio", "aspectRatio"}
+
+// imageRequestHints reads the non-OpenAI size members from the JSON body's
+// extra fields or the multipart form.
+func imageRequestHints(c *gin.Context, request dto.ImageRequest) map[string]string {
+	hints := map[string]string{}
+	for _, key := range imageHintKeys {
+		if raw, ok := request.Extra[key]; ok {
+			var v any
+			if common.Unmarshal(raw, &v) == nil {
+				switch t := v.(type) {
+				case string:
+					hints[key] = strings.TrimSpace(t)
+				case float64:
+					hints[key] = strconv.FormatFloat(t, 'f', -1, 64)
+				}
+			}
+		}
+		if form := c.Request.MultipartForm; form != nil && hints[key] == "" {
+			hints[key] = strings.TrimSpace(firstFormValue(form, key))
+		}
+	}
+	return hints
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 func firstFormValue(form *multipart.Form, key string) string {
@@ -528,8 +573,14 @@ func geminiImageHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.
 					continue
 				}
 				image := dto.ImageData{B64Json: part.InlineData.Data}
-				if wantURL && urlIndex < len(urls) {
-					image.Url = urls[urlIndex]
+				if wantURL {
+					// The upstream link when there was one; otherwise a data
+					// URL, which browsers and most clients display directly.
+					if urlIndex < len(urls) {
+						image.Url = urls[urlIndex]
+					} else {
+						image.Url = "data:" + part.InlineData.MimeType + ";base64," + part.InlineData.Data
+					}
 				}
 				urlIndex++
 				out.Data = append(out.Data, image)
