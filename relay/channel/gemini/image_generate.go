@@ -141,8 +141,7 @@ func (a *Adaptor) convertGeminiImageRequest(c *gin.Context, info *relaycommon.Re
 		imageConfig["imageSize"] = imageSize
 	}
 	if nb3 {
-		applyNanoBanana3Output(imageConfig, imageRequestString(c, request.Background, "background"),
-			imageRequestString(c, request.OutputFormat, "output_format"))
+		applyNanoBanana3Background(imageConfig, imageRequestString(c, request.Background, "background"))
 	}
 	generationConfig := map[string]any{"responseModalities": []string{"IMAGE"}}
 	if len(imageConfig) > 0 {
@@ -365,28 +364,18 @@ func imageRequestString(c *gin.Context, raw []byte, formKey string) string {
 	return ""
 }
 
-// applyNanoBanana3Output maps OpenAI background and output_format onto Nano
-// Banana 3's imageConfig. Clients send these members by default, so values
-// the model has no use for (webp, auto, …) are left out rather than refused.
-// A transparent background needs PNG (Gemini answers a transparent JPEG with
-// 400), so transparency wins over a JPEG output_format.
-func applyNanoBanana3Output(imageConfig map[string]any, background, outputFormat string) {
-	mime := ""
-	switch outputFormat {
-	case "png":
-		mime = "image/png"
-	case "jpeg", "jpg":
-		mime = "image/jpeg"
-	}
+// applyNanoBanana3Background maps OpenAI background onto Nano Banana 3's
+// imageConfig.background. A transparent image comes back as PNG on its own.
+// output_format is not mapped: imageConfig.imageOutputOptions is refused by
+// some relays (kittyapi answers 400), and none needs it for transparency.
+// Values the model has no use for (auto, …) are left out, not refused, as
+// clients send background by default.
+func applyNanoBanana3Background(imageConfig map[string]any, background string) {
 	switch background {
 	case "transparent":
 		imageConfig["background"] = "TRANSPARENT"
-		mime = "image/png"
 	case "opaque":
 		imageConfig["background"] = "OPAQUE"
-	}
-	if mime != "" {
-		imageConfig["imageOutputOptions"] = map[string]any{"mimeType": mime}
 	}
 }
 
