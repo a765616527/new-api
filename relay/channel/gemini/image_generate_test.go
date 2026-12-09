@@ -25,13 +25,50 @@ func TestGeminiImageShape(t *testing.T) {
 		{"", "", "nano-banana-pro-4K", "", "4K"},
 	}
 	for _, tc := range cases {
-		aspect, size, err := geminiImageShape(tc.size, tc.quality, tc.model)
+		aspect, size, err := geminiImageShape(tc.size, tc.quality, tc.model, geminiImageAspectRatios)
 		require.NoError(t, err, tc)
 		require.Equal(t, tc.aspect, aspect, tc)
 		require.Equal(t, tc.imageSize, size, tc)
 	}
-	_, _, err := geminiImageShape("big", "", "")
+	_, _, err := geminiImageShape("big", "", "", geminiImageAspectRatios)
 	require.Error(t, err)
+}
+
+func TestNanoBanana3Ratios(t *testing.T) {
+	// A long banner falls back to 21:9 on earlier models and gets 4:1 on Nano Banana 3.
+	aspect, _, err := geminiImageShape("2048x512", "", "", aspectRatiosFor(false))
+	require.NoError(t, err)
+	require.Equal(t, "21:9", aspect)
+	aspect, _, err = geminiImageShape("2048x512", "", "", aspectRatiosFor(isNanoBanana3("gemini-nano-banana-3")))
+	require.NoError(t, err)
+	require.Equal(t, "4:1", aspect)
+	aspect, _, err = geminiImageShape("1:8", "", "", aspectRatiosFor(true))
+	require.NoError(t, err)
+	require.Equal(t, "1:8", aspect)
+
+	require.True(t, isNanoBanana3("gemini-nano-banana-3"))
+	require.True(t, isNanoBanana3("nano-banana-3-4k"))
+	require.False(t, isNanoBanana3("gemini-nano-banana-2.1"))
+	require.True(t, isGeminiImageModel("gemini-nano-banana-3"))
+}
+
+func TestApplyNanoBanana3Output(t *testing.T) {
+	cases := []struct {
+		background, outputFormat string
+		want                     map[string]any
+	}{
+		{"", "", map[string]any{}},
+		{"auto", "webp", map[string]any{}},
+		{"transparent", "", map[string]any{"background": "TRANSPARENT", "imageOutputOptions": map[string]any{"mimeType": "image/png"}}},
+		{"transparent", "jpeg", map[string]any{"background": "TRANSPARENT", "imageOutputOptions": map[string]any{"mimeType": "image/png"}}},
+		{"opaque", "jpeg", map[string]any{"background": "OPAQUE", "imageOutputOptions": map[string]any{"mimeType": "image/jpeg"}}},
+		{"", "png", map[string]any{"imageOutputOptions": map[string]any{"mimeType": "image/png"}}},
+	}
+	for _, tc := range cases {
+		got := map[string]any{}
+		applyNanoBanana3Output(got, tc.background, tc.outputFormat)
+		require.Equal(t, tc.want, got, tc)
+	}
 }
 
 func TestIsGeminiImageModel(t *testing.T) {

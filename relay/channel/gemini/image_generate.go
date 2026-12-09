@@ -39,6 +39,23 @@ const (
 
 var geminiImageAspectRatios = []string{"1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"}
 
+// Nano Banana 3 draws four more shapes; earlier models reject them.
+var nanoBanana3AspectRatios = append(append([]string{}, geminiImageAspectRatios...), "1:4", "4:1", "1:8", "8:1")
+
+// isNanoBanana3 reports Nano Banana 3 (gemini-nano-banana-3 and its aliases),
+// the first Gemini image model with a transparent background and a choice
+// of output format.
+func isNanoBanana3(model string) bool {
+	return strings.Contains(strings.ToLower(model), "nano-banana-3")
+}
+
+func aspectRatiosFor(nb3 bool) []string {
+	if nb3 {
+		return nanoBanana3AspectRatios
+	}
+	return geminiImageAspectRatios
+}
+
 // geminiImageState is what the request side tells the response side.
 type geminiImageState struct {
 	N              int
@@ -99,7 +116,9 @@ func (a *Adaptor) convertGeminiImageRequest(c *gin.Context, info *relaycommon.Re
 		return nil, badImageRequest(fmt.Errorf("at most %d reference images are supported", geminiImageMaxRefs))
 	}
 
-	aspectRatio, imageSize, err := geminiImageShape(request.Size, request.Quality, info.OriginModelName)
+	nb3 := isNanoBanana3(info.UpstreamModelName)
+	ratios := aspectRatiosFor(nb3)
+	aspectRatio, imageSize, err := geminiImageShape(request.Size, request.Quality, info.OriginModelName, ratios)
 	if err != nil {
 		return nil, badImageRequest(err)
 	}
@@ -111,7 +130,7 @@ func (a *Adaptor) convertGeminiImageRequest(c *gin.Context, info *relaycommon.Re
 	}
 	if v := firstNonEmpty(hints["aspect_ratio"], hints["aspectRatio"]); v != "" {
 		if a, b, ok := parseAspectRatio(v); ok {
-			aspectRatio = nearestAspectRatio(float64(a) / float64(b))
+			aspectRatio = nearestAspectRatio(float64(a)/float64(b), ratios)
 		}
 	}
 	imageConfig := map[string]any{}
@@ -120,6 +139,10 @@ func (a *Adaptor) convertGeminiImageRequest(c *gin.Context, info *relaycommon.Re
 	}
 	if imageSize != "" {
 		imageConfig["imageSize"] = imageSize
+	}
+	if nb3 {
+		applyNanoBanana3Output(imageConfig, imageRequestString(c, request.Background, "background"),
+			imageRequestString(c, request.OutputFormat, "output_format"))
 	}
 	generationConfig := map[string]any{"responseModalities": []string{"IMAGE"}}
 	if len(imageConfig) > 0 {
@@ -327,10 +350,51 @@ func imageRefPart(c *gin.Context, ref string) (map[string]any, error) {
 	return inlinePart(mime, ref), nil
 }
 
+// imageRequestString reads a string member of the JSON body, or the field of
+// the same name in a multipart form (edits).
+func imageRequestString(c *gin.Context, raw []byte, formKey string) string {
+	if len(raw) > 0 {
+		var v string
+		if common.Unmarshal(raw, &v) == nil {
+			return strings.ToLower(strings.TrimSpace(v))
+		}
+	}
+	if c != nil && c.Request != nil && c.Request.MultipartForm != nil {
+		return strings.ToLower(strings.TrimSpace(firstFormValue(c.Request.MultipartForm, formKey)))
+	}
+	return ""
+}
+
+// applyNanoBanana3Output maps OpenAI background and output_format onto Nano
+// Banana 3's imageConfig. Clients send these members by default, so values
+// the model has no use for (webp, auto, …) are left out rather than refused.
+// A transparent background needs PNG (Gemini answers a transparent JPEG with
+// 400), so transparency wins over a JPEG output_format.
+func applyNanoBanana3Output(imageConfig map[string]any, background, outputFormat string) {
+	mime := ""
+	switch outputFormat {
+	case "png":
+		mime = "image/png"
+	case "jpeg", "jpg":
+		mime = "image/jpeg"
+	}
+	switch background {
+	case "transparent":
+		imageConfig["background"] = "TRANSPARENT"
+		mime = "image/png"
+	case "opaque":
+		imageConfig["background"] = "OPAQUE"
+	}
+	if mime != "" {
+		imageConfig["imageOutputOptions"] = map[string]any{"mimeType": mime}
+	}
+}
+
 // geminiImageShape maps OpenAI size / quality, and a -1k/-2k/-4k suffix on the
-// requested model name, to Gemini's aspectRatio and imageSize. Without a size
-// no aspect ratio is sent, so an edit keeps its input's shape.
-func geminiImageShape(size, quality, originModel string) (aspectRatio, imageSize string, err error) {
+// requested model name, to Gemini's aspectRatio and imageSize, choosing the
+// ratio from ratios. Without a size no aspect ratio is sent, so an edit keeps
+// its input's shape.
+func geminiImageShape(size, quality, originModel string, ratios []string) (aspectRatio, imageSize string, err error) {
 	s := strings.ToLower(strings.TrimSpace(size))
 	q := strings.ToLower(strings.TrimSpace(quality))
 	switch s {
@@ -339,7 +403,7 @@ func geminiImageShape(size, quality, originModel string) (aspectRatio, imageSize
 		imageSize = strings.ToUpper(s)
 	default:
 		if w, h, ok := parseImageDimensions(s); ok {
-			aspectRatio = nearestAspectRatio(float64(w) / float64(h))
+			aspectRatio = nearestAspectRatio(float64(w)/float64(h), ratios)
 			long := max(w, h)
 			switch {
 			case long > 2048:
@@ -348,7 +412,7 @@ func geminiImageShape(size, quality, originModel string) (aspectRatio, imageSize
 				imageSize = "2K"
 			}
 		} else if a, b, ok := parseAspectRatio(s); ok {
-			aspectRatio = nearestAspectRatio(float64(a) / float64(b))
+			aspectRatio = nearestAspectRatio(float64(a)/float64(b), ratios)
 		} else {
 			return "", "", fmt.Errorf("unsupported size %q: use WIDTHxHEIGHT, a ratio such as 16:9, or 1K / 2K / 4K", size)
 		}
@@ -405,9 +469,9 @@ func parseAspectRatio(s string) (int, int, bool) {
 	return w, h, true
 }
 
-func nearestAspectRatio(ratio float64) string {
+func nearestAspectRatio(ratio float64, ratios []string) string {
 	best, bestDiff := "1:1", math.Inf(1)
-	for _, candidate := range geminiImageAspectRatios {
+	for _, candidate := range ratios {
 		a, b, _ := parseAspectRatio(candidate)
 		diff := math.Abs(math.Log(ratio) - math.Log(float64(a)/float64(b)))
 		if diff < bestDiff {
