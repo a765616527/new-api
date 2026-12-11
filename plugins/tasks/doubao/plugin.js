@@ -278,18 +278,24 @@ function seedanceUsageSchema(profile) {
   return schema;
 }
 
-// Display examples for a token-priced profile: 5-second videos at each tier
-// from the official Ark formula tokens = (input + output seconds) × W × H ×
-// 24 / 1024 with 16:9 max-pixel sizes, cross-checked against Volcengine price
-// examples, plus the reference-video and silent variants the profile prices.
+// Display examples for a token-priced profile: one second of video at each
+// tier from the official Ark formula tokens = (input + output seconds) × W × H
+// × 24 / 1024 with 16:9 max-pixel sizes (the other aspect ratios of a tier
+// have nearly the same pixel count), plus the reference-video and silent
+// variants the profile prices. Billing stays on tokens; these rows only show a
+// per-second price. 720p leads because the pricing card shows the first row.
+// beehua fork: upstream lists 5-second videos.
 function seedanceUsageExamples(profile) {
-  const specs = profile.resolutions.map((resolution) => ({
-    label: resolution + " · 5s" + (profile.audio ? " · 有声" : ""),
+  const resolutions = profile.resolutions.includes("720p")
+    ? ["720p"].concat(profile.resolutions.filter((resolution) => resolution !== "720p"))
+    : profile.resolutions;
+  const specs = resolutions.map((resolution) => ({
+    label: resolution + " · 每秒" + (profile.audio ? " · 有声" : ""),
     resolution: resolution,
-    seconds: 5,
+    seconds: 1,
   }));
-  if (profile.videoInput) specs.push({ label: "720p · 5s (+4s 输入视频)", resolution: "720p", seconds: 9, video_input: "video" });
-  if (profile.audio) specs.push({ label: "720p · 5s · 无声", resolution: "720p", seconds: 5, generate_audio: false });
+  if (profile.videoInput) specs.push({ label: "720p · 带参考视频 · 每秒（输入和输出时长合计）", resolution: "720p", seconds: 1, video_input: "video" });
+  if (profile.audio) specs.push({ label: "720p · 每秒 · 无声", resolution: "720p", seconds: 1, generate_audio: false });
   return specs.map((spec) => {
     const facts = { tokens: Math.round(estimateTokens(spec.seconds, spec.resolution)), resolution: spec.resolution };
     if (profile.videoInput) facts.video_input = spec.video_input || "none";
