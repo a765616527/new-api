@@ -134,6 +134,8 @@ export const meta = {
       models: ["MiniMax-H3"],
       schema: H3_USAGE_SCHEMA,
       examples: [
+        // beehua fork: the pricing card shows the first example; per second.
+        { label: "H3 768P · 每秒", facts: { seconds: 1, resolution: "768P", input_images: 0, input_video_seconds: 0 } },
         { label: "H3 768P 5s", facts: { seconds: 5, resolution: "768P", input_images: 0, input_video_seconds: 0 } },
         { label: "H3 2K 5s", facts: { seconds: 5, resolution: "2K", input_images: 0, input_video_seconds: 0 } },
         { label: "H3 2K 5s · 9 images", facts: { seconds: 5, resolution: "2K", input_images: 9, input_video_seconds: 0 } },

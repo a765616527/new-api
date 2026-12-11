@@ -3,6 +3,28 @@
 const WAN_MODELS = {
   "wan3.0-video": { kind: "all", resolutions: ["480P", "720P", "1080P"], defaultResolution: "1080P", maxDuration: 30 },
   "wan3.0-video-prime": { kind: "all", resolutions: ["480P", "720P", "1080P"], defaultResolution: "1080P", maxDuration: 30 },
+  // beehua fork: HappyWan takes wan3.0's all-in-one request
+  // (https://help.aliyun.com/zh/model-studio/happywan-video-generation-api-reference)
+  // with its own media limits and up to 45 seconds of output or input video.
+  // The standard model prices input and output seconds alike; prime prices
+  // input video seconds separately (inputSeconds).
+  happywan: {
+    kind: "all",
+    resolutions: ["480P", "720P", "1080P"],
+    defaultResolution: "1080P",
+    maxDuration: 45,
+    maxInputSeconds: 45,
+    mediaLimits: { first_frame: 1, last_frame: 1, reference_image: 50, reference_video: 10, reference_audio: 10 },
+  },
+  "happywan-prime": {
+    kind: "all",
+    resolutions: ["480P", "720P", "1080P"],
+    defaultResolution: "1080P",
+    maxDuration: 45,
+    maxInputSeconds: 45,
+    inputSeconds: true,
+    mediaLimits: { first_frame: 1, last_frame: 1, reference_image: 50, reference_video: 10, reference_audio: 10 },
+  },
   "wan2.7-t2v": { kind: "t2v", resolutions: ["720P", "1080P"], defaultResolution: "1080P", maxDuration: 15 },
   "wan2.7-i2v": { kind: "media", resolutions: ["720P", "1080P"], defaultResolution: "1080P", maxDuration: 15 },
   "wan2.6-t2v": { kind: "size", resolutions: ["720P", "1080P"], defaultResolution: "1080P", maxDuration: 15 },
@@ -162,11 +184,12 @@ const QWEN_IMAGE3_USAGE_SCHEMA = {
 
 // Wan video usage facts. The resolution options follow the model's
 // capability table so pricing lists only the tiers the model offers.
-function wanVideoUsageSchema(resolutions, audio) {
+function wanVideoUsageSchema(resolutions, audio, inputSeconds) {
   const resolutionLabels = {};
   for (const resolution of resolutions) resolutionLabels[resolution] = { en: resolution, zh: resolution };
   const schema = {
-    // Billable seconds: output duration, or input + output for Wan3.
+    // Billable seconds: output duration, or input + output for Wan3 and
+    // HappyWan (output only when the model prices input_seconds apart).
     seconds: {
       type: "number",
       unit: "second",
@@ -187,6 +210,13 @@ function wanVideoUsageSchema(resolutions, audio) {
       description: { en: "Whether audio is generated", zh: "是否生成音频" },
     };
   }
+  if (inputSeconds) {
+    schema.input_seconds = {
+      type: "number",
+      unit: "second",
+      description: { en: "Input video unit price", zh: "输入视频单价" },
+    };
+  }
   return schema;
 }
 
@@ -202,15 +232,30 @@ function wanVideoUsageProfiles() {
     const key = modelKey(model);
     const resolutions = WAN_MODELS[key].resolutions;
     const audio = WAN_AUDIO_VIDEO_MODELS.includes(key);
-    const shape = resolutions.join("/") + (audio ? "+audio" : "");
+    const inputSeconds = WAN_MODELS[key].inputSeconds === true;
+    const shape = resolutions.join("/") + (audio ? "+audio" : "") + (inputSeconds ? "+input" : "");
     let profile = profiles.find((entry) => entry.shape === shape);
     if (!profile) {
-      profile = { shape: shape, models: [], schema: wanVideoUsageSchema(resolutions, audio) };
+      profile = { shape: shape, models: [], schema: wanVideoUsageSchema(resolutions, audio, inputSeconds) };
       profiles.push(profile);
     }
     profile.models.push(model);
   }
-  return profiles.map((profile) => ({ models: profile.models, schema: profile.schema }));
+  return profiles.map(function (profile) {
+    const entry = { models: profile.models, schema: profile.schema };
+    // beehua fork: per-second price examples for the shapes the wan3 / HappyWan
+    // family uses, 720P first, which the pricing card shows.
+    if (profile.shape === "480P/720P/1080P" || profile.shape === "480P/720P/1080P+input") {
+      const input = profile.shape.endsWith("+input");
+      entry.examples = ["720P", "480P", "1080P"].map(function (resolution) {
+        const facts = { seconds: 1, resolution: resolution };
+        if (input) facts.input_seconds = 0;
+        return { label: resolution + " · 每秒", facts: facts };
+      });
+      if (input) entry.examples.push({ label: "720P · 参考视频每秒", facts: { seconds: 0, resolution: "720P", input_seconds: 1 } });
+    }
+    return entry;
+  });
 }
 
 export const meta = {
@@ -229,6 +274,8 @@ export const meta = {
   models: [
     "wan3.0-video",
     "wan3.0-video-prime",
+    "happywan",
+    "happywan-prime",
     "wan2.7-t2v",
     "wan2.7-t2v-2026-04-25",
     "wan2.7-t2v-2026-06-12",
@@ -864,7 +911,8 @@ function convert(ctx) {
   if (image && input.img_url === undefined) input.img_url = image;
   Object.assign(input, objectValue(metadata.input, "metadata.input"));
   const nativeParameters = objectValue(metadata.parameters, "metadata.parameters");
-  const parameters = profile.kind === "speech" ? {} : { prompt_extend: true };
+  // HappyWan documents no prompt_extend; it is sent only when the client asks.
+  const parameters = profile.kind === "speech" || profile.mediaLimits ? {} : { prompt_extend: true };
   for (const key of ["resolution", "ratio", "prompt_extend", "watermark", "audio", "seed", "shot_type"]) {
     if (req[key] !== undefined) parameters[key] = req[key];
   }
@@ -933,9 +981,10 @@ function convert(ctx) {
     }
     const counts = {};
     const limits =
-      profile.kind === "media"
+      profile.mediaLimits ||
+      (profile.kind === "media"
         ? { first_frame: 1, last_frame: 1, driving_audio: 1, first_clip: 1 }
-        : { first_frame: 1, last_frame: 1, reference_image: 10, reference_video: 5, reference_audio: 5, file: 1, link: 1 };
+        : { first_frame: 1, last_frame: 1, reference_image: 10, reference_video: 5, reference_audio: 5, file: 1, link: 1 });
     for (const media of input.media) {
       if (!media || !Object.prototype.hasOwnProperty.call(limits, media.type) || !trimmed(media.url)) throw new Error("invalid input.media type or url");
       counts[media.type] = (counts[media.type] || 0) + 1;
@@ -1193,13 +1242,24 @@ export function extractUsage(ctx) {
     return estimate;
   }
   const body = convert(ctx);
-  const kind = modelProfile(body.model).kind;
+  const profile = modelProfile(body.model);
+  const kind = profile.kind;
   const hasVideo = (body.input.media || []).some(function (media) {
     return media.type === "reference_video";
   });
   let seconds = body.parameters.duration;
+  // HappyWan reports input video seconds only on completion, so a request
+  // with reference video reserves the longest input it accepts.
+  let inputSeconds = 0;
   if (kind === "speech") seconds = 20;
-  else if (kind === "all" && (hasVideo || seconds === -1)) seconds = 30;
+  else if (profile.maxInputSeconds) {
+    if (seconds === -1) seconds = profile.maxDuration;
+    if (hasVideo) inputSeconds = profile.maxInputSeconds;
+    if (!profile.inputSeconds) {
+      seconds += inputSeconds;
+      inputSeconds = 0;
+    }
+  } else if (kind === "all" && (hasVideo || seconds === -1)) seconds = 30;
   if (ctx.usagePurpose === "billing_ratios") {
     const ratios = { seconds: seconds };
     const resolution = resolutionRatio(body);
@@ -1209,6 +1269,7 @@ export function extractUsage(ctx) {
   const resolution = body.parameters.size ? videoSize(body.parameters.size).resolution : body.parameters.resolution;
   const facts = { seconds: seconds, resolution: resolution };
   if (WAN_AUDIO_VIDEO_MODELS.includes(modelKey(body.model))) facts.audio = body.parameters.audio !== false;
+  if (profile.inputSeconds) facts.input_seconds = inputSeconds;
   return facts;
 }
 
@@ -1228,7 +1289,16 @@ export function extractUsageOnComplete(task, taskResult, body) {
   const usage = (body && body.usage) || {};
   const facts = {};
   const model = modelKey(task && (task.upstreamModel || task.model));
-  if (model === "wan3.0-video" || model === "wan3.0-video-prime" || (!model && usage.input_video_duration != null)) {
+  if (WAN_MODELS[model] && WAN_MODELS[model].inputSeconds) {
+    // HappyWan prime prices input and output video seconds apart; partial
+    // statistics keep the reservation, as for Wan3 below.
+    const inputSeconds = usage.input_video_duration;
+    const outputSeconds = usage.output_video_duration;
+    if (inputSeconds != null && outputSeconds != null) {
+      facts.seconds = outputSeconds;
+      facts.input_seconds = inputSeconds;
+    }
+  } else if (model === "wan3.0-video" || model === "wan3.0-video-prime" || model === "happywan" || (!model && usage.input_video_duration != null)) {
     const inputSeconds = usage.input_video_duration;
     const outputSeconds = usage.output_video_duration ?? usage.duration;
     // Partial Wan3 statistics cannot establish the total billable duration.
@@ -1275,7 +1345,9 @@ export function parseTaskResult(ctx, body) {
       }
       return { status: "SUCCESS", url: images[0].image };
     }
-    return { status: "SUCCESS", url: videoURL(body) };
+    let url = videoURL(body);
+    if (relativeArtifact(url)) url = ctx && trimmed(ctx.baseUrl) ? baseOrigin(ctx.baseUrl) + url : "";
+    return { status: "SUCCESS", url: url };
   }
   if (["FAILED", "CANCELED", "UNKNOWN"].includes(output.task_status)) {
     let reason = body.message || "";
@@ -1290,6 +1362,18 @@ function artifactData(ctx) {
   const data = (ctx && ctx.data) || {};
   if (data.data && typeof data.data === "object" && data.data.task_id && Object.prototype.hasOwnProperty.call(data.data, "data")) return data.data.data || {};
   return data;
+}
+
+// beehua fork: a relay (DMC/LL2) may answer with artifact paths on its own
+// origin that need the channel key, e.g. /v1/tasks/{id}/artifacts/video/content.
+function relativeArtifact(url) {
+  return /^\/[^\/]/.test(trimmed(url));
+}
+
+function baseOrigin(baseUrl) {
+  const match = /^(https?:\/\/[^\/?#]+)/i.exec(trimmed(baseUrl));
+  if (!match) throw new Error("channel base URL is not absolute");
+  return match[1];
 }
 
 function videoURL(body) {
@@ -1323,6 +1407,9 @@ export function buildContentRequest(ctx) {
     url = index >= 0 ? images[index].image : "";
   }
   if (!url) throw new Error("artifact_not_found");
+  if (relativeArtifact(url)) {
+    return { url: baseOrigin(ctx.baseUrl) + url, method: ctx.clientRequest.method, headers: { Authorization: ctx.authHeader || "Bearer " + ctx.apiKey } };
+  }
   return { url: url, method: ctx.clientRequest.method, credentialless: true };
 }
 
@@ -1387,6 +1474,19 @@ export const native = {
       output.code = "InternalError";
       output.message = task.fail_reason || "task failed";
     }
+    // beehua fork: a relay's own artifact paths need its key; clients get the
+    // gateway's signed address instead.
+    const video = (ctx.artifacts || {}).video;
+    if (relativeArtifact(output.video_url)) {
+      if (video && trimmed(video.url)) output.video_url = video.url;
+      else delete output.video_url;
+    }
+    if (output.results && typeof output.results === "object" && relativeArtifact(output.results.video_url)) {
+      output.results = Object.assign({}, output.results);
+      if (video && trimmed(video.url)) output.results.video_url = video.url;
+      else delete output.results.video_url;
+    }
+    if (relativeArtifact(output.last_frame_url)) delete output.last_frame_url;
     return Object.assign({}, data, { output: output });
   },
   // DashScope answers a task it does not have with status UNKNOWN.

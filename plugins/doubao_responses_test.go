@@ -306,6 +306,10 @@ func TestDoubaoSeedanceUsageFacts(t *testing.T) {
 		{[]string{v20}, []string{"480p", "720p", "1080p", "4k"}, []string{"resolution", "tokens", "video_input"}},
 		{[]string{fast20, mini20}, []string{"480p", "720p"}, []string{"resolution", "tokens", "video_input"}},
 		{[]string{v25}, []string{"480p", "720p", "1080p"}, []string{"resolution", "tokens", "video_input"}},
+		// Relay short names (LL2).
+		{[]string{"doubao-seedance-2-0"}, []string{"480p", "720p", "1080p", "4k"}, []string{"resolution", "tokens", "video_input"}},
+		{[]string{"doubao-seedance-2-0-fast", "doubao-seedance-2-0-mini", "doubao-seedance-2-5-flash"}, []string{"480p", "720p"}, []string{"resolution", "tokens", "video_input"}},
+		{[]string{"doubao-seedance-2-5"}, []string{"480p", "720p", "1080p"}, []string{"resolution", "tokens", "video_input"}},
 	}
 	profiled := make([]string, 0, len(plugin.Meta.Models))
 	for _, family := range families {

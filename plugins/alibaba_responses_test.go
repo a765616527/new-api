@@ -43,7 +43,7 @@ func TestAlibabaResponsesProtocol(t *testing.T) {
 	})
 
 	t.Run("selects image and video usage profiles for every declared model", func(t *testing.T) {
-		require.Len(t, plugin.Meta.UsageProfiles, 9)
+		require.Len(t, plugin.Meta.UsageProfiles, 10)
 		covered := make(map[string]bool)
 		for _, profile := range plugin.Meta.UsageProfiles {
 			for _, name := range profile.Models {
@@ -54,7 +54,13 @@ func TestAlibabaResponsesProtocol(t *testing.T) {
 		for _, name := range plugin.Meta.Models {
 			require.True(t, covered[name], name)
 			schema, examples := plugin.Meta.UsageForModel(name)
-			assert.Empty(t, examples)
+			// beehua fork: the 480P/720P/1080P video shapes carry per-second examples.
+			if res, ok := schema["resolution"]; ok && slices.Equal(res.Enum, []string{"480P", "720P", "1080P"}) {
+				require.NotEmpty(t, examples, name)
+				assert.Equal(t, "720P", examples[0].Facts["resolution"], name)
+			} else {
+				assert.Empty(t, examples, name)
+			}
 			isImage := strings.Contains(name, "-image") || strings.Contains(name, "-t2i") || strings.Contains(name, "-i2i")
 			switch {
 			case strings.HasPrefix(name, "qwen-image-3.0"):
@@ -66,6 +72,9 @@ func TestAlibabaResponsesProtocol(t *testing.T) {
 				assert.Equal(t, "boolean", schema["prompt_extend"].Type, name)
 			case isImage:
 				assert.Equal(t, map[string]jsplugin.UsageFieldSchema{"image_count": plugin.Meta.UsageSchema["image_count"]}, schema, name)
+			case name == "happywan-prime":
+				assert.ElementsMatch(t, []string{"seconds", "input_seconds", "resolution"}, keysOf(schema), name)
+				assert.Equal(t, "second", schema["input_seconds"].Unit, name)
 			case name == "wan2.6-i2v-flash":
 				assert.ElementsMatch(t, []string{"seconds", "resolution", "audio"}, keysOf(schema), name)
 				assert.Equal(t, plugin.Meta.UsageSchema["seconds"], schema["seconds"], name)

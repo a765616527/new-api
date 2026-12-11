@@ -14,6 +14,13 @@ const VIDEO_MODELS = {
   "doubao-seedance-2-0-fast-260128": { resolutions: ["480p", "720p"], maxDuration: 15, videoInput: true },
   "doubao-seedance-2-0-mini-260615": { resolutions: ["480p", "720p"], maxDuration: 15, videoInput: true },
   "doubao-seedance-2-5-260628": { resolutions: ["480p", "720p", "1080p"], maxDuration: 30, videoInput: true },
+  // beehua fork: the short names an Ark relay (LL2) serves; same capabilities
+  // as the dated Ark model each one stands for.
+  "doubao-seedance-2-0": { resolutions: ["480p", "720p", "1080p", "4k"], maxDuration: 15, videoInput: true },
+  "doubao-seedance-2-0-fast": { resolutions: ["480p", "720p"], maxDuration: 15, videoInput: true },
+  "doubao-seedance-2-0-mini": { resolutions: ["480p", "720p"], maxDuration: 15, videoInput: true },
+  "doubao-seedance-2-5": { resolutions: ["480p", "720p", "1080p"], maxDuration: 30, videoInput: true },
+  "doubao-seedance-2-5-flash": { resolutions: ["480p", "720p"], maxDuration: 30, videoInput: true },
 };
 // Every Ark resolution tier; an endpoint ID reached through channel mapping
 // without a declared profile keeps them all and the longest Seedance duration.
@@ -464,12 +471,33 @@ function resolutionMaxPixels(resolution) {
   return [1280, 720];
 }
 
+// beehua fork: a relay (LL2) answers with artifact paths on its own origin
+// that need the channel key, e.g. /v1/tasks/{id}/artifacts/video/content.
+function relativeArtifact(url) {
+  return /^\/[^\/]/.test(trimmed(url));
+}
+
+function baseOrigin(baseUrl) {
+  const match = /^(https?:\/\/[^\/?#]+)/i.exec(trimmed(baseUrl));
+  if (!match) throw new Error("channel base URL is not absolute");
+  return match[1];
+}
+
 function estimateTokens(seconds, resolution) {
   const dims = resolutionMaxPixels(resolution);
   return (seconds * dims[0] * dims[1] * 24) / 1024;
 }
 
+// beehua fork: relay short names price like the dated Ark model.
+const SHORT_MODEL_ALIASES = {
+  "doubao-seedance-2-0": "doubao-seedance-2-0-260128",
+  "doubao-seedance-2-0-fast": "doubao-seedance-2-0-fast-260128",
+  "doubao-seedance-2-0-mini": "doubao-seedance-2-0-mini-260615",
+  "doubao-seedance-2-5": "doubao-seedance-2-5-260628",
+};
+
 function videoInputRatio(model, resolution, content) {
+  model = SHORT_MODEL_ALIASES[model] || model;
   const video = hasVideo(content);
   const res = trimmed(resolution).toLowerCase();
   if (model === "doubao-seedance-2-5-260628") {
@@ -814,6 +842,19 @@ export const native = {
       output.status = "failed";
       output.error = { code: "InternalServiceError", message: task.fail_reason || "task failed" };
     }
+    // beehua fork: a relay's own artifact paths need its key; clients get the
+    // gateway's signed address instead.
+    const content = output.content && typeof output.content === "object" && !Array.isArray(output.content) ? output.content : null;
+    if (content) {
+      const replaced = Object.assign({}, content);
+      for (const pair of [["video_url", "video"], ["last_frame_url", "last_frame"]]) {
+        if (!relativeArtifact(content[pair[0]])) continue;
+        const artifact = (ctx.artifacts || {})[pair[1]];
+        if (artifact && trimmed(artifact.url)) replaced[pair[0]] = artifact.url;
+        else delete replaced[pair[0]];
+      }
+      output.content = replaced;
+    }
     return output;
   },
   // Seedream's own body: Base64 images and streamed images come back as Ark
@@ -1003,7 +1044,9 @@ export function parseTaskResult(ctx, body) {
   if (body.status === "queued") return { status: "QUEUED", progress: "10%" };
   if (body.status === "running") return { status: "IN_PROGRESS", progress: "50%" };
   if (body.status === "succeeded") {
-    const result = { status: "SUCCESS", progress: "100%", url: body.content && body.content.video_url ? body.content.video_url : "" };
+    let url = body.content && body.content.video_url ? body.content.video_url : "";
+    if (relativeArtifact(url)) url = ctx && trimmed(ctx.baseUrl) ? baseOrigin(ctx.baseUrl) + trimmed(url) : "";
+    const result = { status: "SUCCESS", progress: "100%", url: url };
     const usage = body.usage || {};
     const completionTokens = Number(usage.completion_tokens || 0);
     const totalTokens = Number(usage.total_tokens || 0);
@@ -1057,6 +1100,9 @@ export function buildContentRequest(ctx) {
     url = trimmed(urls[ctx.artifactKey]);
   }
   if (!url) throw new Error("artifact_not_found");
+  if (relativeArtifact(url)) {
+    return { url: baseOrigin(ctx.baseUrl) + url, method: ctx.clientRequest.method, headers: { Authorization: ctx.authHeader || "Bearer " + ctx.apiKey } };
+  }
   return { url: url, method: ctx.clientRequest.method, credentialless: true };
 }
 
@@ -1071,6 +1117,10 @@ export function extractUsageOnComplete(task, taskResult, body) {
   const content = body.content || {};
   const resolution = trimmed(content.resolution || body.resolution).toLowerCase();
   if (videoProfile(task).resolutions.includes(resolution)) facts.resolution = resolution;
+  // beehua fork: a relay that reports no usage still reports the delivered
+  // duration; bill its output tokens at the 16:9 tier size.
+  const seconds = Number(body.duration);
+  if (!facts.tokens && facts.resolution && Number.isFinite(seconds) && seconds > 0) facts.tokens = Math.round(estimateTokens(seconds, facts.resolution));
   return facts;
 }
 

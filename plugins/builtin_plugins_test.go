@@ -13,7 +13,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-var expectedKeys = []string{"alibaba", "doubao", "google", "hailuo", "jimeng", "kling", "sora", "sunoapi", "vertex-ai", "vidu", "xai"}
+// beehua fork: plugins that serve only their vendor's native routes and claim
+// no host protocol.
+var nativeOnlyKeys = map[string]bool{"dmc": true}
+
+var expectedKeys = []string{"alibaba", "dmc", "doubao", "google", "hailuo", "jimeng", "kling", "sora", "sunoapi", "vertex-ai", "vidu", "xai"}
 
 // The built-in request processing plugins and the stage hooks each exports.
 var requestPluginHooks = map[string][]string{
@@ -43,6 +47,11 @@ func TestBuiltInVendorPluginsDeclareNativeRoutesAndLegacyChannelTypes(t *testing
 		pinned    bool
 		ownPrefix bool
 	}{
+		{"POST", "/miga/v2/generations", "dmc", jsplugin.RouteTypeSubmit, "", "magiCreated", false, false},
+		{"GET", "/miga/v2/generations/:task_id", "dmc", jsplugin.RouteTypeQuery, "", "magiStatus", false, false},
+		{"POST", "/miga/compatible/ark/api/v3/contents/generations/tasks", "dmc", jsplugin.RouteTypeSubmit, "", "arkCreated", false, false},
+		{"POST", "/super-vega/tasks", "dmc", jsplugin.RouteTypeSubmit, "", "vegaCreated", false, false},
+		{"GET", "/dmc/super-vega/tasks/:task_id", "dmc", jsplugin.RouteTypeQuery, "", "vegaStatus", true, false},
 		{"POST", "/v1/videos/text2video", "kling", jsplugin.RouteTypeSubmit, "text_to_video", "taskCreated", false, false},
 		{"POST", "/kling/v1/videos/text2video", "kling", jsplugin.RouteTypeSubmit, "text_to_video", "taskCreated", true, false},
 		{"POST", "/v1/videos/image2video", "kling", jsplugin.RouteTypeSubmit, "image_to_video", "taskCreated", false, false},
@@ -171,6 +180,9 @@ func TestBuiltInTaskPluginResponsesAndUsageContracts(t *testing.T) {
 		t.Run(key, func(t *testing.T) {
 			_, found := generation.Get(key)
 			require.True(t, found, "factory plugin was excluded from the active generation")
+			if nativeOnlyKeys[key] {
+				t.Skip("serves native routes only")
+			}
 
 			source, sourceErr := Source(key)
 			require.NoError(t, sourceErr)
@@ -241,6 +253,9 @@ func TestBuiltInResponsesDecodersEchoChannelMappedAlias(t *testing.T) {
 	bodyOverrides := map[string]map[string]any{}
 	for _, key := range expectedKeys {
 		t.Run(key, func(t *testing.T) {
+			if nativeOnlyKeys[key] {
+				t.Skip("serves native routes only")
+			}
 			source, sourceErr := Source(key)
 			require.NoError(t, sourceErr)
 			registry := jsplugin.NewRegistry()
