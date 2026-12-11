@@ -43,7 +43,7 @@ func TestAlibabaResponsesProtocol(t *testing.T) {
 	})
 
 	t.Run("selects image and video usage profiles for every declared model", func(t *testing.T) {
-		require.Len(t, plugin.Meta.UsageProfiles, 10)
+		require.Len(t, plugin.Meta.UsageProfiles, 11)
 		covered := make(map[string]bool)
 		for _, profile := range plugin.Meta.UsageProfiles {
 			for _, name := range profile.Models {
@@ -54,10 +54,18 @@ func TestAlibabaResponsesProtocol(t *testing.T) {
 		for _, name := range plugin.Meta.Models {
 			require.True(t, covered[name], name)
 			schema, examples := plugin.Meta.UsageForModel(name)
-			// beehua fork: the 480P/720P/1080P video shapes carry per-second examples.
-			if res, ok := schema["resolution"]; ok && slices.Equal(res.Enum, []string{"480P", "720P", "1080P"}) {
+			// beehua fork: Wan3 and HappyWan carry per-second examples whose labels
+			// say how reference video seconds are priced.
+			if strings.HasPrefix(name, "wan3.0-video") || strings.HasPrefix(name, "happywan") {
 				require.NotEmpty(t, examples, name)
 				assert.Equal(t, "720P", examples[0].Facts["resolution"], name)
+				if name == "happywan-prime" {
+					assert.Equal(t, "720P · 成片每秒", examples[0].Label, name)
+					assert.Equal(t, "720P · 参考视频每秒", examples[3].Label, name)
+					assert.EqualValues(t, 1, examples[3].Facts["input_seconds"], name)
+				} else {
+					assert.Equal(t, "720P · 成片/参考视频每秒", examples[0].Label, name)
+				}
 			} else {
 				assert.Empty(t, examples, name)
 			}

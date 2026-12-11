@@ -233,7 +233,10 @@ function wanVideoUsageProfiles() {
     const resolutions = WAN_MODELS[key].resolutions;
     const audio = WAN_AUDIO_VIDEO_MODELS.includes(key);
     const inputSeconds = WAN_MODELS[key].inputSeconds === true;
-    const shape = resolutions.join("/") + (audio ? "+audio" : "") + (inputSeconds ? "+input" : "");
+    // beehua fork: Wan3 and HappyWan ("all" models) add reference video
+    // seconds to the billable seconds unless they price input apart.
+    const videoInSeconds = WAN_MODELS[key].kind === "all" && !inputSeconds;
+    const shape = resolutions.join("/") + (audio ? "+audio" : "") + (inputSeconds ? "+input" : "") + (videoInSeconds ? "+video" : "");
     let profile = profiles.find((entry) => entry.shape === shape);
     if (!profile) {
       profile = { shape: shape, models: [], schema: wanVideoUsageSchema(resolutions, audio, inputSeconds) };
@@ -243,16 +246,22 @@ function wanVideoUsageProfiles() {
   }
   return profiles.map(function (profile) {
     const entry = { models: profile.models, schema: profile.schema };
-    // beehua fork: per-second price examples for the shapes the wan3 / HappyWan
-    // family uses, 720P first, which the pricing card shows.
-    if (profile.shape === "480P/720P/1080P" || profile.shape === "480P/720P/1080P+input") {
+    // beehua fork: per-second price examples for the wan3 / HappyWan family,
+    // 720P first, which the pricing card shows. The labels say whether
+    // reference video seconds share the output price or have their own.
+    if (profile.shape === "480P/720P/1080P+video" || profile.shape === "480P/720P/1080P+input") {
       const input = profile.shape.endsWith("+input");
+      const unit = input ? " · 成片每秒" : " · 成片/参考视频每秒";
       entry.examples = ["720P", "480P", "1080P"].map(function (resolution) {
         const facts = { seconds: 1, resolution: resolution };
         if (input) facts.input_seconds = 0;
-        return { label: resolution + " · 每秒", facts: facts };
+        return { label: resolution + unit, facts: facts };
       });
-      if (input) entry.examples.push({ label: "720P · 参考视频每秒", facts: { seconds: 0, resolution: "720P", input_seconds: 1 } });
+      if (input) {
+        for (const resolution of ["720P", "480P", "1080P"]) {
+          entry.examples.push({ label: resolution + " · 参考视频每秒", facts: { seconds: 0, resolution: resolution, input_seconds: 1 } });
+        }
+      }
     }
     return entry;
   });
