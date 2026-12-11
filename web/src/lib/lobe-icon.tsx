@@ -35,6 +35,8 @@ import {
 } from 'react'
 
 import sglangLogo from '@/assets/brand-icons/sglang.svg'
+// beehua fork: Sand AI (magi-2) has no LobeHub icon; logo from sand.ai.
+import sandaiLogo from '@/assets/brand-icons/sandai.svg'
 import { IconSub2api } from '@/assets/custom/icon-sub2api'
 import { IconWan } from '@/assets/custom/icon-wan'
 
@@ -51,6 +53,16 @@ const CUSTOM_ICONS: Record<string, ComponentType<{ size?: number }>> = {
   ),
   Sub2API: IconSub2api,
   Wan: IconWan,
+  SandAI: (props) => (
+    <img
+      src={sandaiLogo}
+      alt=''
+      aria-hidden='true'
+      width={props.size ?? 20}
+      height={props.size ?? 20}
+      className='rounded-[22%] object-contain'
+    />
+  ),
 }
 
 const ICON_METADATA = new Map(toc.map((icon) => [icon.id, icon]))
