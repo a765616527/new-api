@@ -1,0 +1,841 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>接口文档 · 笔画API</title>
+<meta name="description" content="笔画API 接口文档：文本、图片、视频模型的调用方式与计费规则。">
+<style>
+:root {
+  --fg: #141414;
+  --fg-2: #3d3d3d;
+  --muted: #737373;
+  --line: #e7e7e7;
+  --line-2: #efefef;
+  --bg: #ffffff;
+  --soft: #f7f7f7;
+  --code-bg: #f6f6f6;
+  --code-fg: #1f1f1f;
+  --side-w: 256px;
+  --top-h: 56px;
+  --radius: 10px;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: calc(var(--top-h) + 20px); -webkit-text-size-adjust: 100%; }
+body { margin: 0; font-family: var(--sans); color: var(--fg); background: var(--bg); font-size: 15px; line-height: 1.75; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: underline; text-decoration-color: #c4c4c4; text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--fg); }
+
+/* Top bar */
+.top { position: fixed; inset: 0 0 auto 0; height: var(--top-h); display: flex; align-items: center; gap: 16px; padding: 0 20px; background: rgba(255,255,255,.92); backdrop-filter: saturate(180%) blur(10px); -webkit-backdrop-filter: saturate(180%) blur(10px); border-bottom: 1px solid var(--line); z-index: 30; }
+.brand { display: flex; align-items: baseline; gap: 10px; text-decoration: none; white-space: nowrap; }
+.brand b { font-size: 16px; font-weight: 650; letter-spacing: .01em; }
+.brand span { font-size: 13px; color: var(--muted); }
+.top nav { margin-left: auto; display: flex; gap: 4px; }
+.top nav a { text-decoration: none; font-size: 13.5px; color: var(--fg-2); padding: 6px 10px; border-radius: 8px; }
+.top nav a:hover { background: var(--soft); color: var(--fg); }
+.menu-btn { display: none; border: 1px solid var(--line); background: var(--bg); border-radius: 8px; height: 34px; padding: 0 12px; font: inherit; font-size: 13.5px; color: var(--fg); cursor: pointer; }
+
+/* Layout */
+.wrap { display: flex; padding-top: var(--top-h); }
+.side { position: sticky; top: var(--top-h); align-self: flex-start; width: var(--side-w); flex: none; height: calc(100vh - var(--top-h)); overflow-y: auto; padding: 24px 12px 40px 20px; border-right: 1px solid var(--line-2); }
+.side .grp { margin: 0 0 18px; }
+.side .grp > a { display: block; font-size: 13px; font-weight: 600; color: var(--fg); text-decoration: none; padding: 4px 10px; border-radius: 7px; }
+.side ul { list-style: none; margin: 2px 0 0; padding: 0; }
+.side li a { display: block; font-size: 13.5px; color: var(--muted); text-decoration: none; padding: 4px 10px; border-radius: 7px; line-height: 1.5; }
+.side a:hover { color: var(--fg); background: var(--soft); }
+.side a.on { color: var(--fg); background: #efefef; font-weight: 550; }
+main { flex: 1; min-width: 0; }
+.content { max-width: 820px; margin: 0 auto; padding: 40px 40px 120px; }
+
+/* Type */
+h1 { font-size: 30px; line-height: 1.3; margin: 0 0 18px; letter-spacing: -.01em; font-weight: 680; }
+h2 { font-size: 22px; line-height: 1.4; margin: 64px 0 14px; padding-top: 28px; border-top: 1px solid var(--line); font-weight: 650; }
+h3 { font-size: 17px; line-height: 1.5; margin: 36px 0 10px; font-weight: 620; }
+h4 { font-size: 14.5px; margin: 22px 0 6px; font-weight: 620; color: var(--fg-2); }
+p { margin: 0 0 12px; }
+ul.list, ol.list { margin: 0 0 14px; padding-left: 1.3em; }
+ul.list li, ol.list li { margin: 3px 0; }
+code { font-family: var(--mono); font-size: .88em; background: var(--soft); border: 1px solid var(--line-2); border-radius: 5px; padding: 1px 5px; word-break: break-word; }
+.muted { color: var(--muted); }
+.ep { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 14px; font-family: var(--mono); font-size: 13.5px; }
+.ep .m { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; border-radius: 5px; padding: 2px 7px; border: 1px solid var(--fg); }
+.ep .m.get { border-color: #9a9a9a; color: #555; }
+.ep .p { word-break: break-all; }
+
+/* Tables */
+.tbl { overflow-x: auto; margin: 6px 0 18px; border: 1px solid var(--line); border-radius: var(--radius); }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.6; }
+th, td { text-align: left; vertical-align: top; padding: 9px 14px; border-bottom: 1px solid var(--line-2); }
+th { font-weight: 600; color: var(--fg-2); background: var(--soft); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td code { white-space: nowrap; }
+td.w { white-space: nowrap; }
+
+/* Code */
+.code { position: relative; margin: 8px 0 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--code-bg); }
+.code .bar { display: flex; align-items: center; justify-content: space-between; height: 34px; padding: 0 8px 0 14px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.code button { border: 0; background: transparent; font: inherit; font-size: 12px; color: var(--muted); padding: 4px 8px; border-radius: 6px; cursor: pointer; }
+.code button:hover { color: var(--fg); background: #ebebeb; }
+.code pre { margin: 0; padding: 14px 16px; overflow-x: auto; font-family: var(--mono); font-size: 12.8px; line-height: 1.65; color: var(--code-fg); tab-size: 2; }
+.code pre code { background: none; border: 0; padding: 0; font-size: inherit; word-break: normal; }
+
+/* Notes */
+.note { margin: 10px 0 18px; padding: 11px 16px; border-left: 3px solid var(--fg); background: var(--soft); border-radius: 0 var(--radius) var(--radius) 0; font-size: 14px; }
+.note p:last-child { margin: 0; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 6px 0 18px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); font-size: 14px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-family: var(--mono); font-size: 13.5px; word-break: break-all; }
+.steps { counter-reset: s; list-style: none; padding: 0; margin: 6px 0 16px; }
+.steps li { position: relative; padding-left: 34px; margin: 8px 0; }
+.steps li::before { counter-increment: s; content: counter(s); position: absolute; left: 0; top: 2px; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--fg); font-size: 12px; line-height: 20px; text-align: center; font-weight: 600; }
+
+/* Mobile */
+.scrim { display: none; }
+@media (max-width: 960px) {
+  .menu-btn { display: inline-block; }
+  .top nav { display: none; }
+  .top { gap: 10px; padding: 0 14px; }
+  .brand { margin-right: auto; }
+  .side { position: fixed; top: var(--top-h); left: 0; bottom: 0; height: auto; background: var(--bg); z-index: 25; transform: translateX(-100%); transition: transform .22s ease; box-shadow: none; width: 280px; }
+  body.nav-open .side { transform: none; box-shadow: 0 10px 40px rgba(0,0,0,.12); }
+  body.nav-open .scrim { display: block; position: fixed; inset: var(--top-h) 0 0 0; background: rgba(0,0,0,.18); z-index: 20; }
+  .content { padding: 28px 18px 96px; }
+  h1 { font-size: 25px; }
+  h2 { font-size: 20px; margin-top: 52px; }
+  .kv { grid-template-columns: 1fr; gap: 2px; }
+  .kv dt { margin-top: 6px; }
+  .kv dt:first-child { margin-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .side { transition: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <button class="menu-btn" type="button" aria-controls="side" aria-expanded="false">目录</button>
+  <a class="brand" href="/docs/"><b>笔画API</b><span>接口文档</span></a>
+  <nav>
+    <a href="/pricing">模型广场</a>
+    <a href="/keys">API 密钥</a>
+    <a href="/wallet">钱包</a>
+    <a href="/dashboard">控制台</a>
+  </nav>
+</header>
+<div class="scrim"></div>
+<div class="wrap">
+<aside class="side" id="side">
+  <div class="grp"><a href="#start">快速开始</a>
+    <ul>
+      <li><a href="#auth">地址与令牌</a></li>
+      <li><a href="#billing">计费</a></li>
+      <li><a href="#models">模型列表</a></li>
+    </ul>
+  </div>
+  <div class="grp"><a href="#text">文本</a>
+    <ul>
+      <li><a href="#text-models">模型与接口</a></li>
+      <li><a href="#responses">Responses</a></li>
+      <li><a href="#chat">Chat Completions</a></li>
+      <li><a href="#messages">Anthropic Messages</a></li>
+    </ul>
+  </div>
+  <div class="grp"><a href="#image">图片</a>
+    <ul>
+      <li><a href="#image-models">模型</a></li>
+      <li><a href="#image-generations">生成图片</a></li>
+      <li><a href="#image-edits">改图</a></li>
+      <li><a href="#banana-params">香蕉系列参数</a></li>
+      <li><a href="#gemini-native">Gemini 原生格式</a></li>
+    </ul>
+  </div>
+  <div class="grp"><a href="#video">视频</a>
+    <ul>
+      <li><a href="#video-flow">流程与计费</a></li>
+      <li><a href="#seedance">Seedance</a></li>
+      <li><a href="#h3">MiniMax H3</a></li>
+      <li><a href="#wan">万相 3.0 / HappyWan</a></li>
+      <li><a href="#magi">magi-2</a></li>
+      <li><a href="#vega">Super Vega</a></li>
+    </ul>
+  </div>
+  <div class="grp"><a href="#errors">错误与排查</a>
+    <ul>
+      <li><a href="#status">状态码</a></li>
+      <li><a href="#faq">常见问题</a></li>
+    </ul>
+  </div>
+</aside>
+
+<main>
+<article class="content">
+
+<h1>接口文档</h1>
+<dl class="kv">
+  <dt>接口地址</dt><dd>https://api.beehua.com</dd>
+  <dt>OpenAI SDK base_url</dt><dd>https://api.beehua.com/v1</dd>
+  <dt>Anthropic SDK base_url</dt><dd>https://api.beehua.com</dd>
+</dl>
+
+<!-- ============ 快速开始 ============ -->
+<h2 id="start">快速开始</h2>
+
+<h3 id="auth">地址与令牌</h3>
+<p>登录后在「控制台 → <a href="/keys">API 密钥</a>」创建令牌（以 <code>sk-</code> 开头）。创建时可以限定可用模型、额度上限、有效期和来源 IP。每个请求都带上：</p>
+<div class="code"><div class="bar"><span>HTTP</span><button type="button">复制</button></div><pre><code>Authorization: Bearer sk-xxxx</code></pre></div>
+<p>Anthropic 格式的客户端也可以用 <code>x-api-key: sk-xxxx</code>，Gemini 原生格式也可以用 <code>x-goog-api-key: sk-xxxx</code>。</p>
+
+<h3 id="billing">计费</h3>
+<ul class="list">
+  <li>按量扣费，金额单位为人民币。余额在「<a href="/wallet">钱包</a>」查看和充值。</li>
+  <li>各模型单价以「<a href="/pricing">模型广场</a>」为准，每次调用扣了多少在「使用日志」里。</li>
+  <li>文本按输入、输出 token 计价；图片按张；视频按秒或按 token，见<a href="#video-flow">视频计费</a>。</li>
+  <li>请求失败不扣费。视频任务提交时先预扣，完成后按实际用量多退少补，失败全额退回。</li>
+</ul>
+
+<h3 id="models">模型列表</h3>
+<p>返回当前令牌能用的模型。</p>
+<div class="ep"><span class="m get">GET</span><span class="p">/v1/models</span></div>
+<div class="code"><div class="bar"><span>Shell</span><button type="button">复制</button></div><pre><code>curl https://api.beehua.com/v1/models \
+  -H "Authorization: Bearer sk-xxxx"</code></pre></div>
+
+<!-- ============ 文本 ============ -->
+<h2 id="text">文本</h2>
+
+<h3 id="text-models">模型与接口</h3>
+<div class="tbl"><table>
+  <thead><tr><th>系列</th><th>模型</th><th>接口</th></tr></thead>
+  <tbody>
+    <tr><td class="w">GPT</td><td><code>gpt-6.2-sol</code> <code>gpt-6.2-astra</code> <code>gpt-6.1-sol</code> <code>gpt-6.1-terra</code> <code>gpt-6-sol</code> <code>gpt-6-astra</code> <code>gpt-5.6-sol</code> <code>gpt-5.6-terra</code> <code>gpt-5.5</code> <code>codex-auto-review</code></td><td>Responses（推荐）<br>Chat Completions</td></tr>
+    <tr><td class="w">DeepSeek</td><td><code>deepseek-flash</code> <code>deepseek-v4-flash</code> <code>deepseek-v4-pro</code></td><td>Chat Completions<br>Responses<br>Anthropic Messages</td></tr>
+  </tbody>
+</table></div>
+<p>DeepSeek 分时段计价，当前价格看模型广场。</p>
+
+<h3 id="responses">Responses</h3>
+<div class="ep"><span class="m">POST</span><span class="p">/v1/responses</span></div>
+<p>请求和返回与 OpenAI Responses API 相同，加 <code>"stream": true</code> 走流式。</p>
+<div class="code"><div class="bar"><span>Shell</span><button type="button">复制</button></div><pre><code>curl https://api.beehua.com/v1/responses \
+  -H "Authorization: Bearer sk-xxxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gpt-6.2-sol",
+    "input": "用一句话解释什么是向量数据库"
+  }'</code></pre></div>
+<div class="code"><div class="bar"><span>Python</span><button type="button">复制</button></div><pre><code>from openai import OpenAI
+
+client = OpenAI(base_url="https://api.beehua.com/v1", api_key="sk-xxxx")
+
+resp = client.responses.create(
+    model="gpt-6.2-sol",
+    input="用一句话解释什么是向量数据库",
+)
+print(resp.output_text)</code></pre></div>
+
+<h3 id="chat">Chat Completions</h3>
+<div class="ep"><span class="m">POST</span><span class="p">/v1/chat/completions</span></div>
+<div class="code"><div class="bar"><span>Shell</span><button type="button">复制</button></div><pre><code>curl https://api.beehua.com/v1/chat/completions \
+  -H "Authorization: Bearer sk-xxxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "deepseek-flash",
+    "messages": [{"role": "user", "content": "写一句秋天的文案"}],
+    "stream": true
+  }'</code></pre></div>
+<div class="code"><div class="bar"><span>Python</span><button type="button">复制</button></div><pre><code>from openai import OpenAI
+
+client = OpenAI(base_url="https://api.beehua.com/v1", api_key="sk-xxxx")
+
+stream = client.chat.completions.create(
+    model="deepseek-flash",
+    messages=[{"role": "user", "content": "写一句秋天的文案"}],
+    stream=True,
+)
+for chunk in stream:
+    if chunk.choices and chunk.choices[0].delta.content:
+        print(chunk.choices[0].delta.content, end="")</code></pre></div>
+
+<h3 id="messages">Anthropic Messages</h3>
+<div class="ep"><span class="m">POST</span><span class="p">/v1/messages</span></div>
+<p>仅 DeepSeek 系列。请求和返回与 Anthropic Messages API 相同。</p>
+<div class="code"><div class="bar"><span>Shell</span><button type="button">复制</button></div><pre><code>curl https://api.beehua.com/v1/messages \
+  -H "x-api-key: sk-xxxx" \
+  -H "anthropic-version: 2023-06-01" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "deepseek-flash",
+    "max_tokens": 1024,
+    "messages": [{"role": "user", "content": "你好"}]
+  }'</code></pre></div>
+<div class="code"><div class="bar"><span>Python</span><button type="button">复制</button></div><pre><code>from anthropic import Anthropic
+
+client = Anthropic(base_url="https://api.beehua.com", api_key="sk-xxxx")
+
+msg = client.messages.create(
+    model="deepseek-flash",
+    max_tokens=1024,
+    messages=[{"role": "user", "content": "你好"}],
+)
+print(msg.content[0].text)</code></pre></div>
+
+<!-- ============ 图片 ============ -->
+<h2 id="image">图片</h2>
+
+<h3 id="image-models">模型</h3>
+<h4>GPT Image</h4>
+<div class="tbl"><table>
+  <thead><tr><th>模型</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td><code>gpt-image-2</code></td><td></td></tr>
+    <tr><td><code>gpt-image-2.5-flare</code> <code>gpt-image-2.5-sunburst</code></td><td></td></tr>
+    <tr><td><code>gpt-image-2.6-flare</code> <code>gpt-image-2.6-sunburst</code></td><td></td></tr>
+    <tr><td><code>gpt-image-2.5-web</code></td><td>网页线路</td></tr>
+    <tr><td><code>gpt-image-2.5-upscale</code> <code>gpt-image-2.6-upscale</code></td><td>放大所得的高分辨率版本</td></tr>
+  </tbody>
+</table></div>
+<h4>香蕉系列（Nano Banana）</h4>
+<div class="tbl"><table>
+  <thead><tr><th>系列</th><th>模型</th></tr></thead>
+  <tbody>
+    <tr><td class="w">Nano Banana 3</td><td><code>gemini-nano-banana-3</code> <code>gemini-nano-banana-3-2k</code> <code>gemini-nano-banana-3-4k</code></td></tr>
+    <tr><td class="w">Nano Banana Pro</td><td><code>gemini-3-pro-image-preview</code> <code>nano-banana-pro</code> <code>nano-banana-pro-2k</code> <code>nano-banana-pro-4k</code></td></tr>
+    <tr><td class="w">Nano Banana 2.1</td><td><code>gemini-nano-banana-2.1</code> <code>gemini-nano-banana-2.1-2k</code> <code>gemini-nano-banana-2.1-4k</code></td></tr>
+    <tr><td class="w">Nano Banana 2</td><td><code>gemini-3.1-flash-image-preview</code> <code>gemini-3.1-flash-image-preview-2k</code> <code>gemini-3.1-flash-image-preview-4k</code></td></tr>
+  </tbody>
+</table></div>
+<p>带 <code>-2k</code> / <code>-4k</code> 的名字把分辨率写进了模型名，方便只能填模型名的客户端；单价各自在模型广场标出。香蕉系列可以走 OpenAI Images 接口，也可以走 <a href="#gemini-native">Gemini 原生格式</a>。</p>
+
+<h3 id="image-generations">生成图片</h3>
+<div class="ep"><span class="m">POST</span><span class="p">/v1/images/generations</span></div>
+<p>请求和返回按 OpenAI Images API。香蕉系列额外认 <code>aspect_ratio</code>、<code>image_size</code> 等字段，见<a href="#banana-params">香蕉系列参数</a>。</p>
+<div class="code"><div class="bar"><span>Shell · 香蕉系列</span><button type="button">复制</button></div><pre><code>curl https://api.beehua.com/v1/images/generations \
+  -H "Authorization: Bearer sk-xxxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gemini-nano-banana-3",
+    "prompt": "白色大理石台面上的一瓶香水，柔和侧光，商品摄影",
+    "aspect_ratio": "3:4",
+    "image_size": "2K"
+  }'</code></pre></div>
+<div class="code"><div class="bar"><span>Shell · GPT Image</span><button type="button">复制</button></div><pre><code>curl https://api.beehua.com/v1/images/generations \
+  -H "Authorization: Bearer sk-xxxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gpt-image-2.6-flare",
+    "prompt": "白色大理石台面上的一瓶香水，柔和侧光，商品摄影",
+    "size": "1024x1024"
+  }'</code></pre></div>
+<p>返回：</p>
+<div class="code"><div class="bar"><span>JSON</span><button type="button">复制</button></div><pre><code>{
+  "created": 1765440000,
+  "data": [
+    { "b64_json": "iVBORw0KGgo..." }
+  ]
+}</code></pre></div>
+<div class="code"><div class="bar"><span>Python</span><button type="button">复制</button></div><pre><code>import base64
+from openai import OpenAI
+
+client = OpenAI(base_url="https://api.beehua.com/v1", api_key="sk-xxxx")
+
+img = client.images.generate(
+    model="gemini-nano-banana-3",
+    prompt="白色大理石台面上的一瓶香水，柔和侧光，商品摄影",
+    extra_body={"aspect_ratio": "3:4", "image_size": "2K"},
+)
+with open("out.jpg", "wb") as f:
+    f.write(base64.b64decode(img.data[0].b64_json))</code></pre></div>
+<p class="muted">返回的图可能是 JPEG 也可能是 PNG（透明背景一定是 PNG），保存时按文件头判断扩展名。</p>
+
+<h3 id="image-edits">改图</h3>
+<div class="ep"><span class="m">POST</span><span class="p">/v1/images/edits</span></div>
+<p>用 <code>multipart/form-data</code> 上传参考图，文件字段名 <code>image</code>；多张图重复写 <code>image[]</code>。</p>
+<div class="code"><div class="bar"><span>Shell</span><button type="button">复制</button></div><pre><code>curl https://api.beehua.com/v1/images/edits \
+  -H "Authorization: Bearer sk-xxxx" \
+  -F model=gemini-nano-banana-3 \
+  -F prompt="把背景换成清晨的海边，保留商品不变" \
+  -F "image[]=@product.png" \
+  -F "image[]=@style.jpg" \
+  -F image_size=2K</code></pre></div>
+<div class="code"><div class="bar"><span>Python</span><button type="button">复制</button></div><pre><code>import base64
+from openai import OpenAI
+
+client = OpenAI(base_url="https://api.beehua.com/v1", api_key="sk-xxxx")
+
+img = client.images.edit(
+    model="gpt-image-2.6-flare",
+    image=[open("product.png", "rb"), open("style.jpg", "rb")],
+    prompt="把背景换成清晨的海边，保留商品不变",
+)
+with open("edited.png", "wb") as f:
+    f.write(base64.b64decode(img.data[0].b64_json))</code></pre></div>
+
+<h3 id="banana-params">香蕉系列参数</h3>
+<p>以下字段只对香蕉系列生效，生成和改图都适用。</p>
+<div class="tbl"><table>
+  <thead><tr><th>字段</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td><code>prompt</code></td><td>必填。</td></tr>
+    <tr><td><code>aspect_ratio</code></td><td><code>1:1</code> <code>2:3</code> <code>3:2</code> <code>3:4</code> <code>4:3</code> <code>4:5</code> <code>5:4</code> <code>9:16</code> <code>16:9</code> <code>21:9</code>；Nano Banana 3 另有 <code>1:4</code> <code>4:1</code> <code>1:8</code> <code>8:1</code>。其他比例按最接近的出。改图不传时保持原图比例。</td></tr>
+    <tr><td><code>image_size</code></td><td><code>1K</code> / <code>2K</code> / <code>4K</code>，也可以写成 <code>resolution</code>。</td></tr>
+    <tr><td><code>size</code></td><td>也能表达比例和分辨率：<code>1536x1024</code> 这类宽×高（按比例取最接近的画幅，长边超过 1024 出 2K、超过 2048 出 4K）、<code>16:9</code> 这类比例，或 <code>1K</code> / <code>2K</code> / <code>4K</code>。<code>aspect_ratio</code>、<code>image_size</code> 优先。</td></tr>
+    <tr><td><code>n</code></td><td>1–4，默认 1。每张单独出图，按实际出图张数计费。</td></tr>
+    <tr><td><code>background</code></td><td>仅 Nano Banana 3：<code>transparent</code> 出透明背景 PNG，<code>opaque</code> 不透明。</td></tr>
+    <tr><td><code>image</code> / <code>images</code></td><td>JSON 请求里传参考图：http(s) 链接、data URL 或 base64，可以是数组。连同上传的文件最多 14 张。</td></tr>
+    <tr><td><code>response_format</code></td><td>结果总在 <code>b64_json</code> 里。传 <code>url</code> 时 <code>data[].url</code> 另给一个可直接显示的地址（链接或 data URL）。</td></tr>
+  </tbody>
+</table></div>
+<p>分辨率的取值顺序：<code>image_size</code> → <code>size</code> → 模型名后缀（<code>-2k</code> / <code>-4k</code>）→ 1K。</p>
+<h4>透明背景</h4>
+<div class="code"><div class="bar"><span>Shell</span><button type="button">复制</button></div><pre><code>curl https://api.beehua.com/v1/images/generations \
+  -H "Authorization: Bearer sk-xxxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gemini-nano-banana-3",
+    "prompt": "一只陶瓷咖啡杯，正面视角",
+    "background": "transparent",
+    "image_size": "2K"
+  }'</code></pre></div>
+
+<h3 id="gemini-native">Gemini 原生格式</h3>
+<div class="ep"><span class="m">POST</span><span class="p">/v1beta/models/{model}:generateContent</span></div>
+<p>香蕉系列都可以用。请求和返回与 Gemini API 的 <code>generateContent</code> 相同，分辨率写在 <code>imageConfig.imageSize</code>，模型名用不带 <code>-2k</code> / <code>-4k</code> 的。</p>
+<div class="code"><div class="bar"><span>Shell</span><button type="button">复制</button></div><pre><code>curl "https://api.beehua.com/v1beta/models/gemini-nano-banana-3:generateContent" \
+  -H "x-goog-api-key: sk-xxxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "contents": [{
+      "role": "user",
+      "parts": [{ "text": "雨后的城市街道，霓虹倒影，电影感" }]
+    }],
+    "generationConfig": {
+      "responseModalities": ["IMAGE"],
+      "imageConfig": { "aspectRatio": "16:9", "imageSize": "2K" }
+    }
+  }'</code></pre></div>
+<p>图片在 <code>candidates[0].content.parts[].inlineData.data</code>（base64）。参考图放进 <code>parts</code>：<code>{"inlineData": {"mimeType": "image/png", "data": "&lt;base64&gt;"}}</code>。Nano Banana 3 要透明背景，在 <code>imageConfig</code> 里加 <code>"background": "TRANSPARENT"</code>。</p>
+
+<!-- ============ 视频 ============ -->
+<h2 id="video">视频</h2>
+
+<h3 id="video-flow">流程与计费</h3>
+<p>视频都是异步任务，每个模型的请求格式见各自小节。</p>
+<ol class="steps">
+  <li>提交任务，拿到任务号（<code>task_</code> 开头）。</li>
+  <li>每 5–10 秒查询一次，直到成功或失败。查询要用提交时那个模型对应的查询接口。</li>
+  <li>成功后从结果里的地址下载成片。</li>
+</ol>
+<ul class="list">
+  <li>参考图、视频、音频都用公网能直接访问的 HTTPS 链接。</li>
+  <li>不支持回调（<code>callback_url</code>），请轮询。</li>
+  <li>结果里 <code>https://api.beehua.com/v1/tasks/…/content?access=…</code> 形式的地址由本站签发，下载时不用带令牌。成片不会长期保留，拿到后尽快下载保存。</li>
+</ul>
+<h4>计费</h4>
+<div class="tbl"><table>
+  <thead><tr><th>模型</th><th>计费方式</th></tr></thead>
+  <tbody>
+    <tr><td class="w">Seedance</td><td>按 token，按官方公式：token = 秒数 × 宽 × 高 × 24 ÷ 1024，带参考视频时参考视频时长也计入。同一分辨率下 token 与秒数成正比，模型广场标出的是每秒约价。</td></tr>
+    <tr><td class="w">MiniMax H3</td><td>按成片秒数。</td></tr>
+    <tr><td class="w">万相 3.0 / HappyWan</td><td>按秒，分辨率不同单价不同。带参考视频时，参考视频时长和成片时长相加、按同一个每秒单价计费；<code>happywan-prime</code> 的参考视频单独计价，约为成片单价的六成。</td></tr>
+    <tr><td class="w">magi-2</td><td>按成片秒数。</td></tr>
+    <tr><td class="w">Super Vega</td><td>按成片秒数，分辨率不同单价不同。带参考视频时参考视频秒数也计费；参考图 5 张以内不另收，从第 6 张起按张计。</td></tr>
+  </tbody>
+</table></div>
+<p>提交时按请求里的时长、分辨率和参考素材预扣；时长不传或传 <code>-1</code>（由模型决定）时按该模型最长时长预扣，带参考视频时按最长输入时长预扣。完成后按实际用量多退少补，失败全额退回。</p>
+
+<!-- Seedance -->
+<h3 id="seedance">Seedance</h3>
+<div class="ep"><span class="m">POST</span><span class="p">/api/v3/contents/generations/tasks</span></div>
+<div class="ep"><span class="m get">GET</span><span class="p">/api/v3/contents/generations/tasks/{task_id}</span></div>
+<p>请求体与 Seedance 官方接口相同。</p>
+<div class="tbl"><table>
+  <thead><tr><th>模型</th><th>分辨率</th><th>时长（秒）</th></tr></thead>
+  <tbody>
+    <tr><td><code>doubao-seedance-2-0</code></td><td><code>480p</code> <code>720p</code> <code>1080p</code> <code>4k</code></td><td class="w">4–15，或 -1</td></tr>
+    <tr><td><code>doubao-seedance-2-0-fast</code></td><td><code>480p</code> <code>720p</code></td><td class="w">4–15，或 -1</td></tr>
+    <tr><td><code>doubao-seedance-2-0-mini</code></td><td><code>480p</code> <code>720p</code></td><td class="w">4–15，或 -1</td></tr>
+    <tr><td><code>doubao-seedance-2-5</code></td><td><code>480p</code> <code>720p</code> <code>1080p</code></td><td class="w">4–30，或 -1</td></tr>
+    <tr><td><code>doubao-seedance-2-5-flash</code></td><td><code>480p</code> <code>720p</code></td><td class="w">最长 30，或 -1</td></tr>
+  </tbody>
+</table></div>
+<div class="tbl"><table>
+  <thead><tr><th>字段</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td><code>model</code></td><td>必填，见上表。</td></tr>
+    <tr><td><code>content</code></td><td>必填，数组。<code>text</code> 写提示词；<code>image_url</code> 图片，<code>role</code> 为 <code>first_frame</code> / <code>last_frame</code> / <code>reference_image</code>；<code>video_url</code> 参考视频，<code>role</code> 为 <code>reference_video</code>；<code>audio_url</code> 参考音频，<code>role</code> 为 <code>reference_audio</code>。</td></tr>
+    <tr><td><code>resolution</code></td><td>见上表。</td></tr>
+    <tr><td><code>ratio</code></td><td><code>16:9</code> <code>4:3</code> <code>1:1</code> <code>3:4</code> <code>9:16</code> <code>21:9</code> 或 <code>adaptive</code>。</td></tr>
+    <tr><td><code>duration</code></td><td>见上表，<code>-1</code> 由模型决定。</td></tr>
+    <tr><td><code>generate_audio</code></td><td>是否生成声音。</td></tr>
+    <tr><td><code>watermark</code></td><td>是否加水印。</td></tr>
+    <tr><td><code>return_last_frame</code></td><td>为 <code>true</code> 时结果可能带尾帧图。</td></tr>
+  </tbody>
+</table></div>
+<p class="muted">不支持样片（<code>draft</code>）和素材库地址（<code>asset://</code>）。</p>
+<div class="code"><div class="bar"><span>Shell · 提交</span><button type="button">复制</button></div><pre><code>curl https://api.beehua.com/api/v3/contents/generations/tasks \
+  -H "Authorization: Bearer sk-xxxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "doubao-seedance-2-0",
+    "content": [
+      { "type": "text", "text": "镜头缓慢推近，女孩回头微笑，傍晚逆光" },
+      { "type": "image_url", "image_url": { "url": "https://example.com/first.jpg" }, "role": "first_frame" }
+    ],
+    "resolution": "720p",
+    "ratio": "adaptive",
+    "duration": 5,
+    "generate_audio": true
+  }'</code></pre></div>
+<div class="code"><div class="bar"><span>JSON · 提交返回</span><button type="button">复制</button></div><pre><code>{ "id": "task_xxxxxxxx" }</code></pre></div>
+<div class="code"><div class="bar"><span>Shell · 查询</span><button type="button">复制</button></div><pre><code>curl https://api.beehua.com/api/v3/contents/generations/tasks/task_xxxxxxxx \
+  -H "Authorization: Bearer sk-xxxx"</code></pre></div>
+<div class="code"><div class="bar"><span>JSON · 查询返回</span><button type="button">复制</button></div><pre><code>{
+  "id": "task_xxxxxxxx",
+  "model": "doubao-seedance-2-0",
+  "status": "succeeded",
+  "content": {
+    "video_url": "https://api.beehua.com/v1/tasks/task_xxxxxxxx/artifacts/video/content?access=..."
+  },
+  "resolution": "720p",
+  "ratio": "16:9",
+  "duration": 5
+}</code></pre></div>
+<p><code>status</code>：<code>queued</code> 排队，<code>running</code> 生成中，<code>succeeded</code> 成功，<code>failed</code> 失败（原因在 <code>error.message</code>）。</p>
+
+<!-- H3 -->
+<h3 id="h3">MiniMax H3</h3>
+<div class="ep"><span class="m">POST</span><span class="p">/v2/video_generation</span></div>
+<div class="ep"><span class="m get">GET</span><span class="p">/v2/query/video_generation/{task_id}</span></div>
+<p>模型 <code>MiniMax-H3</code>。请求体与 MiniMax 官方 v2 视频接口相同。</p>
+<div class="tbl"><table>
+  <thead><tr><th>字段</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td><code>model</code></td><td><code>MiniMax-H3</code></td></tr>
+    <tr><td><code>content</code></td><td>必填，恰好一项 <code>text</code>，外加媒体项。<code>image_url</code> 的 <code>role</code> 为 <code>first_frame</code> / <code>last_frame</code> / <code>reference_image</code>（参考图最多 9 张）；<code>video_url</code> 为 <code>reference_video</code>（最多 3 段）；<code>audio_url</code> 为 <code>reference_audio</code>（最多 3 段）。首尾帧不能和参考素材混用。</td></tr>
+    <tr><td><code>resolution</code></td><td><code>768P</code></td></tr>
+    <tr><td><code>duration</code></td><td>整数，4–15 秒。</td></tr>
+    <tr><td><code>ratio</code></td><td><code>21:9</code> <code>16:9</code> <code>4:3</code> <code>1:1</code> <code>3:4</code> <code>9:16</code>；带首尾帧或视觉参考时可用 <code>adaptive</code>。</td></tr>
+  </tbody>
+</table></div>
+<p>提示词里用 <code>&lt;Picture 1&gt;</code>、<code>&lt;Video 1&gt;</code>、<code>&lt;Audio 1&gt;</code> 按出现顺序引用参考素材。</p>
+<div class="code"><div class="bar"><span>Shell · 提交</span><button type="button">复制</button></div><pre><code>curl https://api.beehua.com/v2/video_generation \
+  -H "Authorization: Bearer sk-xxxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "MiniMax-H3",
+    "content": [
+      { "type": "text", "text": "&lt;Picture 1&gt; 中的人物走进咖啡馆，镜头跟随" },
+      { "type": "image_url", "image_url": { "url": "https://example.com/person.jpg" }, "role": "reference_image" }
+    ],
+    "resolution": "768P",
+    "duration": 6,
+    "ratio": "16:9"
+  }'</code></pre></div>
+<div class="code"><div class="bar"><span>JSON · 提交返回</span><button type="button">复制</button></div><pre><code>{ "task_id": "task_xxxxxxxx" }</code></pre></div>
+<div class="code"><div class="bar"><span>Shell · 查询</span><button type="button">复制</button></div><pre><code>curl https://api.beehua.com/v2/query/video_generation/task_xxxxxxxx \
+  -H "Authorization: Bearer sk-xxxx"</code></pre></div>
+<div class="code"><div class="bar"><span>JSON · 查询返回</span><button type="button">复制</button></div><pre><code>{
+  "task": {
+    "id": "task_xxxxxxxx",
+    "model": "MiniMax-H3",
+    "status": "succeeded",
+    "resolution": "768P",
+    "duration": 6,
+    "content": { "url": "https://.../xxxx.mp4" }
+  }
+}</code></pre></div>
+<p><code>task.status</code>：<code>queued</code>、<code>running</code>、<code>succeeded</code>、<code>failed</code>（原因在 <code>task.error</code>）。成片地址在 <code>task.content.url</code>，是公开直链，下载时不要带令牌。</p>
+
+<!-- Wan -->
+<h3 id="wan">万相 3.0 / HappyWan</h3>
+<div class="ep"><span class="m">POST</span><span class="p">/api/v1/services/aigc/video-generation/video-synthesis</span></div>
+<div class="ep"><span class="m get">GET</span><span class="p">/api/v1/tasks/{task_id}</span></div>
+<p>请求体与阿里云百炼官方的万相 3.0 / HappyWan 视频接口相同，字段细节可对照官方文档。</p>
+<div class="tbl"><table>
+  <thead><tr><th>模型</th><th>分辨率</th><th>时长（秒）</th></tr></thead>
+  <tbody>
+    <tr><td><code>wan3.0-video</code> <code>wan3.0-video-prime</code></td><td><code>480P</code> <code>720P</code> <code>1080P</code></td><td class="w">2–30，或 -1</td></tr>
+    <tr><td><code>happywan</code> <code>happywan-prime</code></td><td><code>480P</code> <code>720P</code> <code>1080P</code></td><td class="w">2–45，或 -1</td></tr>
+  </tbody>
+</table></div>
+<div class="tbl"><table>
+  <thead><tr><th>字段</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td><code>input.prompt</code></td><td>提示词。</td></tr>
+    <tr><td><code>input.media</code></td><td>素材数组，每项 <code>{"type", "url"}</code>。<code>type</code> 为 <code>first_frame</code> / <code>last_frame</code> 或 <code>reference_image</code> / <code>reference_video</code> / <code>reference_audio</code>，首尾帧和参考素材不能混用。HappyWan 最多参考图 50 张、参考视频 10 段、参考音频 10 段。</td></tr>
+    <tr><td><code>parameters.resolution</code></td><td>默认 <code>1080P</code>。</td></tr>
+    <tr><td><code>parameters.ratio</code></td><td>万相 3.0：<code>16:9</code> <code>9:16</code> <code>1:1</code> <code>4:3</code> <code>3:4</code> <code>adaptive</code>；HappyWan 另支持 <code>21:9</code>。</td></tr>
+    <tr><td><code>parameters.duration</code></td><td>默认 5，<code>-1</code> 由模型决定。</td></tr>
+  </tbody>
+</table></div>
+<div class="code"><div class="bar"><span>Shell · 提交</span><button type="button">复制</button></div><pre><code>curl https://api.beehua.com/api/v1/services/aigc/video-generation/video-synthesis \
+  -H "Authorization: Bearer sk-xxxx" \
+  -H "Content-Type: application/json" \
+  -H "X-DashScope-Async: enable" \
+  -d '{
+    "model": "wan3.0-video",
+    "input": {
+      "prompt": "蓝调时刻的安静港口，渔船轻轻晃动"
+    },
+    "parameters": {
+      "resolution": "720P",
+      "ratio": "16:9",
+      "duration": 5
+    }
+  }'</code></pre></div>
+<div class="code"><div class="bar"><span>JSON · 提交返回</span><button type="button">复制</button></div><pre><code>{
+  "request_id": "...",
+  "output": { "task_id": "task_xxxxxxxx", "task_status": "PENDING" }
+}</code></pre></div>
+<div class="code"><div class="bar"><span>Shell · 查询</span><button type="button">复制</button></div><pre><code>curl https://api.beehua.com/api/v1/tasks/task_xxxxxxxx \
+  -H "Authorization: Bearer sk-xxxx"</code></pre></div>
+<div class="code"><div class="bar"><span>JSON · 查询返回</span><button type="button">复制</button></div><pre><code>{
+  "request_id": "...",
+  "output": {
+    "task_id": "task_xxxxxxxx",
+    "task_status": "SUCCEEDED",
+    "video_url": "https://api.beehua.com/v1/tasks/task_xxxxxxxx/artifacts/video/content?access=..."
+  }
+}</code></pre></div>
+<p><code>output.task_status</code>：<code>PENDING</code>、<code>RUNNING</code>、<code>SUCCEEDED</code>、<code>FAILED</code>（原因在 <code>output.message</code>）。</p>
+
+<!-- magi-2 -->
+<h3 id="magi">magi-2</h3>
+<p>文生视频和多素材参考用第一组接口；指定首帧或首尾帧用第二组。查询必须走提交时那一组。</p>
+<h4>文生 / 多素材参考</h4>
+<div class="ep"><span class="m">POST</span><span class="p">/miga/v2/generations</span></div>
+<div class="ep"><span class="m get">GET</span><span class="p">/miga/v2/generations/{id}</span></div>
+<div class="tbl"><table>
+  <thead><tr><th>字段</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td><code>model</code></td><td><code>magi-2</code></td></tr>
+    <tr><td><code>parts</code></td><td>必填，恰好一项 <code>{"type": "text", "text"}</code>，可加 <code>reference_image</code>（<code>image.url</code>，最多 10 张）、<code>reference_video</code>（<code>video.url</code>，最多 5 段，每段 2–30 秒）、<code>reference_audio</code>（<code>audio.url</code>，最多 5 段）。</td></tr>
+    <tr><td><code>duration</code></td><td>必填，整数 4–30 秒。</td></tr>
+    <tr><td><code>aspectRatio</code></td><td>必填，<code>21:9</code> <code>16:9</code> <code>4:3</code> <code>1:1</code> <code>3:4</code> <code>9:16</code>。</td></tr>
+    <tr><td><code>resolution</code></td><td><code>1080p</code>（默认）。</td></tr>
+    <tr><td><code>generateAudio</code></td><td>是否生成声音，默认 <code>true</code>。</td></tr>
+  </tbody>
+</table></div>
+<div class="code"><div class="bar"><span>Shell · 提交</span><button type="button">复制</button></div><pre><code>curl https://api.beehua.com/miga/v2/generations \
+  -H "Authorization: Bearer sk-xxxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "magi-2",
+    "parts": [
+      { "type": "text", "text": "清晨的海岸，镜头沿着礁石缓缓前移，海浪泛起白色泡沫" }
+    ],
+    "duration": 5,
+    "aspectRatio": "16:9"
+  }'</code></pre></div>
+<div class="code"><div class="bar"><span>JSON · 查询返回</span><button type="button">复制</button></div><pre><code>{
+  "id": "task_xxxxxxxx",
+  "status": "succeeded",
+  "output": {
+    "videoUrl": "https://api.beehua.com/v1/tasks/task_xxxxxxxx/artifacts/video/content?access=..."
+  },
+  "error": null
+}</code></pre></div>
+<p><code>status</code>：<code>queued</code>、<code>processing</code>、<code>succeeded</code>、<code>failed</code>（看 <code>error.message</code>）、<code>canceled</code>。</p>
+<h4>首帧 / 首尾帧</h4>
+<div class="ep"><span class="m">POST</span><span class="p">/miga/compatible/ark/api/v3/contents/generations/tasks</span></div>
+<div class="ep"><span class="m get">GET</span><span class="p">/miga/compatible/ark/api/v3/contents/generations/tasks/{id}</span></div>
+<p>字段同 Seedance 写法：<code>content</code> 里一项 <code>text</code>、一张 <code>first_frame</code> 图，可再加一张 <code>last_frame</code>；<code>duration</code> 4–30 必填；<code>ratio</code> 必填（取值同上）；<code>generate_audio</code> 可选。成片地址在查询结果的 <code>content.video_url</code>。</p>
+<div class="code"><div class="bar"><span>Shell · 提交</span><button type="button">复制</button></div><pre><code>curl https://api.beehua.com/miga/compatible/ark/api/v3/contents/generations/tasks \
+  -H "Authorization: Bearer sk-xxxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "magi-2",
+    "content": [
+      { "type": "text", "text": "从清晨海岸平滑过渡到日落海岸，镜头方向保持一致" },
+      { "type": "image_url", "role": "first_frame", "image_url": { "url": "https://example.com/start.jpg" } },
+      { "type": "image_url", "role": "last_frame", "image_url": { "url": "https://example.com/end.jpg" } }
+    ],
+    "duration": 5,
+    "ratio": "16:9"
+  }'</code></pre></div>
+
+<!-- Super Vega -->
+<h3 id="vega">Super Vega</h3>
+<div class="ep"><span class="m">POST</span><span class="p">/super-vega/tasks</span></div>
+<div class="ep"><span class="m get">GET</span><span class="p">/super-vega/tasks/{task_id}</span></div>
+<div class="tbl"><table>
+  <thead><tr><th>模型</th><th>时长（秒）</th><th>素材上限</th></tr></thead>
+  <tbody>
+    <tr><td><code>Super Vega 1.0-lite</code></td><td class="w">4–15</td><td>图 9 张、视频 3 段、音频 3 段，合计 12 个</td></tr>
+    <tr><td><code>Super Vega 1.0-pro</code></td><td class="w">4–15</td><td>同上</td></tr>
+    <tr><td><code>Super Vega 1.0-pro-fast</code></td><td class="w">4–15</td><td>同上</td></tr>
+    <tr><td><code>Super Vega 1.0-pro-mini</code></td><td class="w">4–15</td><td>同上</td></tr>
+    <tr><td><code>Super Vega 1.5-pro</code></td><td class="w">4–30</td><td>图 30 张、视频 10 段、音频 10 段，合计 50 个</td></tr>
+  </tbody>
+</table></div>
+<p>模型名中间有空格，照原样写。</p>
+<div class="tbl"><table>
+  <thead><tr><th>字段</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td><code>model</code></td><td>必填，见上表。</td></tr>
+    <tr><td><code>Prompt</code></td><td>提示词，不带素材时必填。</td></tr>
+    <tr><td><code>FileInfos</code></td><td>素材数组，每项 <code>{"Type": "Url", "Category", "Url", "Usage"}</code>。<code>Category</code> 为 <code>Image</code> / <code>Video</code> / <code>Audio</code>（区分大小写）；<code>Usage</code> 为 <code>FirstFrame</code> / <code>LastFrame</code> / <code>Reference</code>。音频不能单独传。</td></tr>
+    <tr><td><code>OutputConfig.Resolution</code></td><td>必填，<code>480P</code> <code>720P</code> <code>768P</code> <code>1080P</code> <code>2K</code> <code>4K</code>。</td></tr>
+    <tr><td><code>OutputConfig.Duration</code></td><td>秒数，<code>-1</code> 或不传由模型决定。</td></tr>
+    <tr><td><code>OutputConfig.AspectRatio</code></td><td><code>21:9</code> <code>16:9</code> <code>4:3</code> <code>1:1</code> <code>3:4</code> <code>9:16</code> <code>adaptive</code>。首尾帧按输入图的比例出。</td></tr>
+    <tr><td><code>OutputConfig.AudioGeneration</code></td><td><code>Enabled</code> / <code>Disabled</code>。</td></tr>
+  </tbody>
+</table></div>
+<div class="code"><div class="bar"><span>Shell · 提交</span><button type="button">复制</button></div><pre><code>curl https://api.beehua.com/super-vega/tasks \
+  -H "Authorization: Bearer sk-xxxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "Super Vega 1.0-pro",
+    "Prompt": "保持人物服装，镜头缓慢推进",
+    "FileInfos": [
+      { "Type": "Url", "Category": "Image", "Url": "https://example.com/look.png", "Usage": "Reference" }
+    ],
+    "OutputConfig": {
+      "Resolution": "1080P",
+      "Duration": 5,
+      "AspectRatio": "16:9",
+      "AudioGeneration": "Enabled"
+    }
+  }'</code></pre></div>
+<div class="code"><div class="bar"><span>JSON · 提交返回</span><button type="button">复制</button></div><pre><code>{ "TaskId": "task_xxxxxxxx", "model": "Super Vega 1.0-pro" }</code></pre></div>
+<div class="code"><div class="bar"><span>Shell · 查询</span><button type="button">复制</button></div><pre><code>curl https://api.beehua.com/super-vega/tasks/task_xxxxxxxx \
+  -H "Authorization: Bearer sk-xxxx"</code></pre></div>
+<div class="code"><div class="bar"><span>JSON · 查询返回</span><button type="button">复制</button></div><pre><code>{
+  "Response": {
+    "Status": "FINISH",
+    "TaskId": "task_xxxxxxxx",
+    "AigcVideoTask": {
+      "Status": "FINISH",
+      "ErrCode": 0,
+      "TaskId": "task_xxxxxxxx",
+      "Output": {
+        "FileInfos": [
+          {
+            "UsageType": "",
+            "FileUrl": "https://api.beehua.com/v1/tasks/task_xxxxxxxx/artifacts/video/content?access=...",
+            "ExpireTime": "2026-12-12T07:16:33Z"
+          }
+        ],
+        "Usage": { "OutputSeconds": 5, "InputSeconds": 0, "InputImageCount": 1 }
+      }
+    }
+  }
+}</code></pre></div>
+<p>刚提交时查询可能只有 <code>TaskId</code> 和 <code>model</code>，出现 <code>Response.AigcVideoTask</code> 后再读状态。<code>Status</code> 为 <code>PROCESSING</code> 时继续查；为 <code>FINISH</code> 时看 <code>ErrCode</code>：<code>0</code> 成功，非 0 失败（原因在 <code>Message</code>）。成片在 <code>FileInfos</code> 里 <code>UsageType</code> 为空的那项，请在 <code>ExpireTime</code> 之前下载。</p>
+
+<!-- ============ 错误 ============ -->
+<h2 id="errors">错误与排查</h2>
+
+<h3 id="status">状态码</h3>
+<p>文本和图片接口出错时返回：</p>
+<div class="code"><div class="bar"><span>JSON</span><button type="button">复制</button></div><pre><code>{
+  "error": {
+    "message": "用户额度不足, 剩余额度: ...",
+    "type": "new_api_error",
+    "code": "insufficient_user_quota"
+  }
+}</code></pre></div>
+<p>视频接口按各自官方格式返回错误，HTTP 状态码含义相同。</p>
+<div class="tbl"><table>
+  <thead><tr><th>状态码</th><th>常见原因</th><th>怎么办</th></tr></thead>
+  <tbody>
+    <tr><td class="w">400</td><td>参数不合法；提示词或图片没通过内容审核</td><td>按 <code>message</code> 修改请求</td></tr>
+    <tr><td class="w">401</td><td>没带令牌或令牌无效</td><td>检查请求头和令牌</td></tr>
+    <tr><td class="w">403</td><td>余额不足；令牌无权使用该模型；来源 IP 不在令牌白名单</td><td>充值，或在 API 密钥里调整令牌设置</td></tr>
+    <tr><td class="w">404</td><td>任务号不存在</td><td>核对任务号和查询接口</td></tr>
+    <tr><td class="w">429</td><td>请求太多或模型繁忙</td><td>稍等后重试，间隔逐次加长</td></tr>
+    <tr><td class="w">500 / 502 / 503</td><td>模型服务暂时不可用</td><td>稍后重试</td></tr>
+  </tbody>
+</table></div>
+
+<h3 id="faq">常见问题</h3>
+<h4>失败的请求扣钱吗？</h4>
+<p>不扣。视频任务失败时预扣的金额全额退回，退款记录在「使用日志」里。</p>
+<h4>视频任务提交成功，查询却失败了？</h4>
+<p>提交成功只代表任务已受理，素材下载、内容审核都在之后进行，没通过时任务会变成失败状态并退款。看失败原因修改素材或提示词后重新提交。</p>
+<h4>香蕉系列返回的图比请求的小？</h4>
+<p>没指定分辨率时默认 1K。用 <code>image_size</code>，或换带 <code>-2k</code> / <code>-4k</code> 的模型名。</p>
+<h4>返回了一段网页而不是 JSON？</h4>
+<p>接口路径写错了，请求落到了网站页面上。对照本文核对路径，注意 <code>/v1</code> 前缀和大小写。</p>
+<h4>查询时报任务不存在？</h4>
+<p>查询要用提交它的那个接口，比如 magi-2 首尾帧任务只能用 <code>/miga/compatible/ark/…</code> 查；任务号也要用本站返回的 <code>task_</code> 开头的那个。</p>
+
+</article>
+</main>
+</div>
+
+<script>
+(function () {
+  // Copy buttons
+  document.querySelectorAll('.code button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var text = btn.closest('.code').querySelector('pre').innerText;
+      var done = function () {
+        btn.textContent = '已复制';
+        setTimeout(function () { btn.textContent = '复制'; }, 1400);
+      };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(done, fallback);
+      } else {
+        fallback();
+      }
+      function fallback() {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); done(); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+    });
+  });
+
+  // Mobile menu
+  var body = document.body;
+  var btn = document.querySelector('.menu-btn');
+  function setOpen(open) {
+    body.classList.toggle('nav-open', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  btn.addEventListener('click', function () { setOpen(!body.classList.contains('nav-open')); });
+  document.querySelector('.scrim').addEventListener('click', function () { setOpen(false); });
+  document.querySelectorAll('.side a').forEach(function (a) {
+    a.addEventListener('click', function () { setOpen(false); });
+  });
+
+  // Scroll spy
+  var links = {};
+  document.querySelectorAll('.side a[href^="#"]').forEach(function (a) { links[a.getAttribute('href').slice(1)] = a; });
+  var targets = Array.prototype.slice.call(document.querySelectorAll('h2[id], h3[id]')).filter(function (h) { return links[h.id]; });
+  var current = null;
+  function mark() {
+    var top = window.scrollY + 90;
+    var active = targets[0];
+    for (var i = 0; i < targets.length; i++) {
+      if (targets[i].offsetTop <= top) active = targets[i]; else break;
+    }
+    if ((window.innerHeight + window.scrollY) >= document.documentElement.scrollHeight - 2) active = targets[targets.length - 1];
+    if (active && active !== current) {
+      if (current && links[current.id]) links[current.id].classList.remove('on');
+      links[active.id].classList.add('on');
+      current = active;
+      var side = document.querySelector('.side');
+      var link = links[active.id];
+      if (side && (link.offsetTop < side.scrollTop || link.offsetTop > side.scrollTop + side.clientHeight - 40)) {
+        side.scrollTop = link.offsetTop - side.clientHeight / 2;
+      }
+    }
+  }
+  var ticking = false;
+  window.addEventListener('scroll', function () {
+    if (!ticking) { ticking = true; requestAnimationFrame(function () { mark(); ticking = false; }); }
+  }, { passive: true });
+  window.addEventListener('resize', mark);
+  mark();
+})();
+</script>
+</body>
+</html>
