@@ -43,7 +43,11 @@ func OpenaiImageHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.
 	info.UpdateImageCount(openaiImageResponseCount(responseBody))
 
 	// 写入新的 response body
-	service.IOCopyBytesGracefully(c, resp, responseBody)
+	clientBody := responseBody
+	if openaiImageWantsBase64(c, info) {
+		clientBody = inlineOpenAIImageURLs(c, responseBody)
+	}
+	service.IOCopyBytesGracefully(c, resp, clientBody)
 
 	normalizeOpenAIUsage(&usageResp.Usage)
 	applyUsagePostProcessing(info, &usageResp.Usage, responseBody)
@@ -278,6 +282,9 @@ func openaiImageJSONAsStreamHandler(c *gin.Context, info *relaycommon.RelayInfo,
 	applyUsagePostProcessing(info, &usageResp.Usage, responseBody)
 
 	info.UpdateImageCount(openaiImageResponseCount(responseBody))
+	if openaiImageWantsBase64(c, info) {
+		responseBody = inlineOpenAIImageURLs(c, responseBody)
+	}
 
 	helper.SetEventStreamHeaders(c)
 	c.Status(http.StatusOK)

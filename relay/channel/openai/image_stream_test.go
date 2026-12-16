@@ -2,8 +2,10 @@ package openai
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -15,6 +17,10 @@ import (
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting/system_setting"
+
+	"github.com/MoeForge/moego/ojson"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -630,4 +636,90 @@ func TestOpenaiImageStreamHandlerRecordsUpstreamErrorEvent(t *testing.T) {
 	// is still forwarded in the data: payload (stream ID 77).
 	require.Contains(t, recorder.Body.String(), `event: upstream_error`)
 	require.Contains(t, recorder.Body.String(), `stream ID 77`)
+}
+
+// TestOpenaiImageURLsBecomeBase64 covers relays that answer gpt-image requests
+// with data[].url (and an empty b64_json): a client expecting Base64 gets the
+// downloaded image as b64_json, an explicit url request keeps the link, and a
+// failed download keeps the link instead of failing the request. Billing still
+// counts one image per entry.
+func TestOpenaiImageURLsBecomeBase64(t *testing.T) {
+	oldMode := gin.Mode()
+	gin.SetMode(gin.TestMode)
+	t.Cleanup(func() { gin.SetMode(oldMode) })
+
+	png := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDRfake-image-bytes")
+	pngBase64 := base64.StdEncoding.EncodeToString(png)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/img.png" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write(png)
+	}))
+	t.Cleanup(server.Close)
+	fetchSetting := system_setting.GetFetchSetting()
+	originalFetch := *fetchSetting
+	fetchSetting.EnableSSRFProtection = true
+	fetchSetting.AllowPrivateIp = true
+	fetchSetting.AllowedPorts = []string{"1-65535"}
+	t.Cleanup(func() { *fetchSetting = originalFetch })
+	originalDownloadLimit := constant.MaxFileDownloadMB
+	constant.MaxFileDownloadMB = 64
+	t.Cleanup(func() { constant.MaxFileDownloadMB = originalDownloadLimit })
+	service.InitHttpClient()
+
+	imageURL := server.URL + "/img.png"
+	missingURL := server.URL + "/missing.png"
+	tests := []struct {
+		name           string
+		model          string
+		responseFormat string
+		formFormat     string
+		stream         bool
+		link           string
+		wantBase64     string
+		wantURL        string
+	}{
+		{name: "gpt-image without response_format", model: "gpt-image-2.6-flare", link: imageURL, wantBase64: pngBase64},
+		{name: "explicit b64_json on another model", model: "grok-2-image", responseFormat: "b64_json", link: imageURL, wantBase64: pngBase64},
+		{name: "explicit url keeps the link", model: "gpt-image-2", responseFormat: "url", link: imageURL, wantURL: imageURL},
+		{name: "multipart edit asking for url keeps the link", model: "gpt-image-2", formFormat: "url", link: imageURL, wantURL: imageURL},
+		{name: "non gpt-image model without response_format keeps the link", model: "dall-e-3", link: imageURL, wantURL: imageURL},
+		{name: "failed download keeps the link", model: "gpt-image-2", link: missingURL, wantURL: missingURL},
+		{name: "data url is unwrapped", model: "gpt-image-2", link: "data:image/png;base64," + pngBase64, wantBase64: pngBase64},
+		{name: "JSON answer re-emitted as a stream", model: "gpt-image-2", stream: true, link: imageURL, wantBase64: pngBase64},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			body := `{"created":1710000000,"data":[{"b64_json":"","url":"` + tt.link + `"}],"usage":{"input_tokens":3,"output_tokens":4,"total_tokens":7}}`
+			c, recorder, resp, info := newImageTestContext(t, body, "application/json", tt.stream)
+			info.OriginModelName = tt.model
+			info.Request = &dto.ImageRequest{Model: tt.model, ResponseFormat: tt.responseFormat}
+			if tt.formFormat != "" {
+				c.Request.MultipartForm = &multipart.Form{Value: map[string][]string{"response_format": {tt.formFormat}}}
+			}
+			info.PriceData.UsePrice = true
+			info.PriceData.AddOtherRatio("n", 2)
+
+			var err error
+			if tt.stream {
+				_, err = OpenaiImageStreamHandler(c, info, resp)
+			} else {
+				_, err = OpenaiImageHandler(c, info, resp)
+			}
+			require.Nil(t, err)
+			assert.Equal(t, 1.0, info.PriceData.OtherRatios()["n"])
+
+			image := ojson.Get(recorder.Body.String(), "data.0")
+			if tt.stream {
+				payload, found := strings.CutPrefix(strings.Split(recorder.Body.String(), "\n")[1], "data: ")
+				require.True(t, found, recorder.Body.String())
+				image = ojson.Parse(payload)
+			}
+			assert.Equal(t, tt.wantBase64, image.Get("b64_json").String())
+			assert.Equal(t, tt.wantURL, image.Get("url").String())
+		})
+	}
 }

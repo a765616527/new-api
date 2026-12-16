@@ -809,6 +809,7 @@
   "task protocol final hook failed": "任务协议: 插件的最终响应钩子执行失败",
   "task protocol final hook overloaded; plugin=%s task=%s": "任务协议: 插件运行时繁忙，最终响应钩子等待超时 plugin=%s task=%s",
   "task protocol image download failed; returning the upstream URL instead of b64_json: %s": "任务协议: 图片下载失败，b64_json 改用上游 URL 返回: %s",
+  "openai image url download failed, url kept: %s": "OpenAI 图片链接下载失败，b64_json 改用上游 URL 返回: %s",
   "task protocol image poll failed for task %s: %s": "任务协议: 轮询图片任务 %s 失败: %s",
   "task protocol image render hook failed: %s": "任务协议: 插件的图片渲染钩子执行失败: %s",
   "task protocol image render hook must return an object with a data array": "任务协议: 插件的图片渲染钩子需要返回带 data 数组的对象",
